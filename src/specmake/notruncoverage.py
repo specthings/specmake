@@ -90,12 +90,17 @@ class NotRunCoverage(DirectoryState):
     """
 
     def _gcovr(self, object_directory: str, json_file: str) -> None:
-        command = [
-            self["gcovr"], "--include-internal-functions",
-            "--gcov-ignore-parse-errors", "--json", json_file,
-            f"--gcov-executable={self['gcov']}", "--object-directory",
-            self["gcov-working-directory"], object_directory
-        ]
+        command = [self["gcovr"]]
+        root = self.get("gcovr-root", None)
+        if root is not None:
+            command.extend(["--root", root])
+        command.extend([
+            "--include-internal-functions", "--gcov-ignore-parse-errors",
+            "--json", json_file, f"--gcov-executable={self['gcov']}",
+            "--object-directory", self["gcov-working-directory"]
+        ])
+        command.extend(self.get("gcovr-extra-arguments", []))
+        command.append(object_directory)
         logging.info("%s: run in %s: %s", self.uid,
                      self["gcovr-working-directory"], " ".join(command))
         subprocess_run(command,

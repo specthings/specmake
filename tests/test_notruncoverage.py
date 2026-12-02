@@ -27,6 +27,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 import specmake
 from specitems import SphinxContent
 
@@ -242,6 +244,11 @@ def _gcovr(command, check, cwd):
     """ Write the report of one covered line, branch and function. """
     assert check
     assert command[0] == "my-gcovr"
+    if "--root" in command:
+        assert command[command.index("--root") + 1] == "/gcovr/root"
+        assert command[-2] == "--extra"
+    else:
+        assert "--extra" not in command
     assert "--gcov-executable=my-gcov" in command
     object_directory = command.index("--object-directory") + 1
     assert command[object_directory] == "/gcov/working/directory"
@@ -250,13 +257,18 @@ def _gcovr(command, check, cwd):
         json.dump({"files": [_file_coverage(1, 1, 1)]}, dst)
 
 
-def test_not_run_coverage(caplog, tmpdir, monkeypatch):
+@pytest.mark.parametrize("optional_attributes", [True, False])
+def test_not_run_coverage(caplog, tmpdir, monkeypatch, optional_attributes):
     tmp_dir = Path(tmpdir)
     package = create_package(caplog, tmp_dir, Path("spec-packagebuild"),
                              ["not-run-coverage"])
     monkeypatch.setattr(specmake.gcdaproducer, "subprocess_run", _gcov_tool)
     monkeypatch.setattr(specmake.notruncoverage, "subprocess_run", _gcovr)
     director = package.director
+    if not optional_attributes:
+        data = director.item_cache["/pkg/build/not-run-coverage"].data
+        del data["gcovr-extra-arguments"]
+        del data["gcovr-root"]
     director.build_package()
     state = director["/pkg/build/not-run-coverage"]
     with open(Path(state.directory) / "not-run-coverage.json",
