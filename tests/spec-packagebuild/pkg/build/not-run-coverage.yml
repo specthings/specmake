@@ -13,6 +13,9 @@ gcov-tool: my-gcov-tool
 gcov-tool-working-directory: ${../build/bsp:/directory}
 gcov-working-directory: /gcov/working/directory
 gcovr: my-gcovr
+gcovr-extra-arguments:
+- --extra
+gcovr-root: /gcovr/root
 gcovr-working-directory: ${../build/bsp:/directory}
 hash: null
 license-info: []

@@ -41,11 +41,23 @@ spec-info:
         description: |
           It shall be the path to the gcovr executable.
         spec-type: str
+      gcovr-extra-arguments:
+        description: |
+          If the attribute is present, then its value shall be the list of arguments
+          which the package appends to the gcovr command line before the object
+          directory.
+        spec-type: list-str
+      gcovr-root:
+        description: |
+          If the attribute is present, then its value shall be the root directory of the
+          sources, otherwise gcovr takes its working directory as the root directory.
+          The paths of the report are relative to the root directory, so it shall be the
+          root directory which the other coverage reports use.
+        spec-type: str
       gcovr-working-directory:
         description: |
-          It shall be the working directory to run gcovr. The paths of the report are
-          relative to this directory, so it shall be the directory which the other
-          coverage reports use.
+          It shall be the working directory to run gcovr. A relative working directory
+          of the coverage data is relative to this directory.
         spec-type: str
       scope:
         description: |
@@ -57,7 +69,15 @@ spec-info:
       tests it excludes and why. The test logs of the other targets carry the
       coverage data of these tests. One measurement per group of tests which share a
       reason gives the coverage spots which that reason accounts for.
-    mandatory-attributes: all
+    mandatory-attributes:
+    - gcda-sub-directory
+    - gcov
+    - gcov-tool
+    - gcov-tool-working-directory
+    - gcov-working-directory
+    - gcovr
+    - gcovr-working-directory
+    - scope
 spec-name: Not Run Coverage Item Type
 spec-type: pkg-not-run-coverage
 type: spec
