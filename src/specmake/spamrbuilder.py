@@ -26,26 +26,23 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 import collections
-from dataclasses import dataclass
 import csv
 import functools
-import hashlib
 import os
 from typing import Callable, NamedTuple, Optional
 
-from specitems import (Item, ItemGetValueContext, SphinxContent, TextContent,
-                       base64_to_hex_text, hash_file, list_terms)
+from specitems import Item, ItemGetValueContext, SphinxContent
 
 from .directorystate import DirectoryState
 from .docbuilder import DocumentBuilder
-from .inspection import (finding_identifier, finding_label, inspection_label,
-                         is_superseded)
-from .linkhub import LinkHub
+from .findings import Group
+from .findings import cell as _cell
+from .findings import count as _count
+from .findings import files as _files
 from .packagechanges import PackageChanges
-from .pkgitems import BuildItem, PackageBuildDirector
+from .pkgitems import PackageBuildDirector
 from .rtems import RTEMSItemCache
-from .sarif import (Finding, FindingKey, check_identifier, documents, load,
-                    relative_path, source_file)
+from .sarif import documents, relative_path
 
 # The metrics of the quality model which the report checks, in the order of
 # the quality model table of the software product assurance plan.
@@ -104,11 +101,6 @@ class _CodeMetrics(NamedTuple):
     file_lines: dict[str, int]
 
 
-def _files(state: BuildItem, suffix: str) -> list[str]:
-    assert isinstance(state, DirectoryState)
-    return sorted(path for path in state.files() if path.endswith(suffix))
-
-
 def _int(value: str) -> int:
     return int(value) if value else 0
 
@@ -151,99 +143,6 @@ def _load_code_metrics(path: str, bases: list[str]) -> _CodeMetrics:
     return _CodeMetrics(functions, file_lines)
 
 
-@dataclass(frozen=True)
-class _Disposed:
-    """
-    This class represents a finding of an analysis and the judged inspection
-    which disposes it, if one exists.
-    """
-
-    finding: Finding
-    inspection: Item | None
-    path: str
-
-
-def _sarif_label(path: str) -> str:
-    digest = hashlib.sha256(path.encode("utf-8")).hexdigest()[:16]
-    return f"SpamrSarif{digest}"
-
-
-@dataclass(frozen=True)
-class _Group:
-    """ This class represents an inspection group of the report. """
-
-    item: Item
-    findings: list[_Disposed]
-    paths: list[str]
-
-    @property
-    def results_label(self) -> str:
-        """ Is the label of the section of the results of the group. """
-        return f"SpamrResults{self.item.ident}"
-
-    @property
-    def findings_label(self) -> str:
-        """ Is the label of the annex section of the findings of the group. """
-        return f"SpamrFindings{self.item.ident}"
-
-    def open_findings(self) -> list[Finding]:
-        """ Return the findings without a disposition. """
-        return [
-            disposed.finding for disposed in self.findings
-            if disposed.inspection is None
-        ]
-
-
-def _inspections(group: Item) -> dict[tuple[str, str], Item]:
-    """
-    Return the current judged inspections of the group by the analysis and the
-    identity of the inspected finding.
-    """
-    inspections: dict[tuple[str, str], Item] = {}
-    for link in group.links_to_children("inspection-member"):
-        inspection = link.item
-        if is_superseded(inspection) or inspection["verdict"] is None:
-            continue
-        for inspected in inspection.links_to_parents("inspected"):
-            for scope in inspected["scopes"]:
-                if scope["scope"] == "finding":
-                    inspections[(inspected.item.uid,
-                                 finding_identifier(scope))] = inspection
-    return inspections
-
-
-def _disposition(content: TextContent, disposed: _Disposed) -> str:
-    inspection = disposed.inspection
-    if inspection is None:
-        return "**open**"
-    verdict = content.escape(inspection["verdict"].replace("-", " "))
-    reference = content.reference(inspection_label(inspection), inspection.uid)
-    return f"{verdict} ({reference})"
-
-
-def _count(count: int, singular: str, plural: str) -> str:
-    return f"{count} {singular if count == 1 else plural}"
-
-
-def _cell(content: SphinxContent, text: str) -> str:
-    text = content.escape(text)
-    # A lone hyphen in a table cell starts a bullet list.
-    return "\\-" if text == "-" else text
-
-
-def _breakable(content: SphinxContent, text: str) -> str:
-    # A zero-width space lets LaTeX break a long location in a narrow column
-    text = content.escape(text)
-    for char in "/-_.":
-        text = text.replace(char, f"{char}\u200b")
-    return text
-
-
-def _finding_order(pair: tuple[str, list[_Disposed]]) -> tuple[str, int, str]:
-    finding = pair[1][0].finding
-    return (finding.artifact.path, finding.line or 0, pair[0])
-
-
 def _bold_if(text: str, condition: bool) -> str:
     return f"**{text}**" if condition else text
 
@@ -276,10 +175,6 @@ class SpamrBuilder(DocumentBuilder):
         ):
             self.mapper.add_get_value(f"{self.item.type}:/{name}",
                                       self._content(method))
-        self.mapper.add_get_value(f"{self.item.type}:/static-analysis",
-                                  self._get_static_analysis)
-        self.mapper.add_get_value(f"{self.item.type}:/annex-static-analysis",
-                                  self._get_annex_static_analysis)
         self._compute: dict[str, Callable[[Optional[int]], tuple[
             str, bool]]] = {
                 "comment-frequency": self._metric_comment_frequency,
@@ -336,41 +231,18 @@ class SpamrBuilder(DocumentBuilder):
             directories.append(state.directory)
         return directories
 
-    def _group(self, group: Item) -> _Group:
-        """
-        Return the findings of the analyses which the group covers, each with
-        its disposition.
-
-        A judged inspection of the group is the disposition of a finding.
-        """
-        inspections = _inspections(group)
-        findings: list[_Disposed] = []
-        all_paths: list[str] = []
-        for link in group.links_to_parents("inspection-covered-analysis"):
-            analysis = link.item
-            paths = _files(self.director[analysis.uid], ".sarif")
-            all_paths.extend(paths)
-            for path in paths:
-                for finding in load([path], self._source_directories):
-                    findings.append(
-                        _Disposed(
-                            finding,
-                            inspections.get(
-                                (analysis.uid, finding.identifier)), path))
-        return _Group(group, findings, all_paths)
-
     @functools.cached_property
-    def _groups(self) -> list[_Group]:
+    def _groups(self) -> list[Group]:
         return [
-            self._group(group)
-            for group in self.item.parents("spamr-inspection-group")
+            self.findings.group(group)
+            for group, _ in self.findings.results_groups()
         ]
 
-    def _metric_source(self, metric: str) -> _Group:
+    def _metric_source(self, metric: str) -> Group:
         """ Return the group which the quality model links to the metric. """
         for link in self._quality_model.links_to_parents("metric-source"):
             if link["metric"] == metric:
-                return self._group(link.item)
+                return self.findings.group(link.item)
         raise ValueError(f"{self._quality_model.uid}: the metric '{metric}' "
                          "has no metric source")
 
@@ -634,7 +506,7 @@ found an open finding in {len(incomplete)} of
 {_count(total, "related requirement", "related requirements")}.""")
         if incomplete:
             content.add_list(incomplete)
-        content.wrap(f"""Section :ref:`{group.findings_label}` lists each
+        content.wrap(f"""{self.findings.where(content, group)} lists each
 finding with its disposition.""")
 
     def _vv_coverage_unit_integration(self, content: SphinxContent) -> None:
@@ -686,7 +558,7 @@ regions.""")
 found an open finding in
 {_count(len(self._open_documents(metric)), "document file", "document files")}
 and in {_count(len(self._open_items(metric)), "item", "items")}.
-Section :ref:`{group.findings_label}` lists each finding with its
+{self.findings.where(content, group)} lists each finding with its
 disposition.""")
         scanned = documents(group.paths)
         if scanned:
@@ -784,168 +656,3 @@ directives.""")
             content.add_grid_table(rows, [80, 20])
         else:
             content.add("No file exceeds the threshold.")
-
-    def _get_static_analysis(self, ctx: ItemGetValueContext) -> str:
-        with self.section_content(ctx) as (content, _):
-            assert isinstance(content, SphinxContent)
-            for group in self._groups:
-                with content.section(group.item["name"],
-                                     label=group.results_label):
-                    content.add(group.item["text"])
-                    total = len(group.findings)
-                    disposed = total - len(group.open_findings())
-                    content.wrap(f"""The covered analyses reported
-{_count(total, "finding", "findings")}.
-{_count(disposed, "finding has", "findings have")} a disposition.
-Section :ref:`{group.findings_label}` lists each finding.""")
-                    counts = collections.Counter(
-                        disposed.finding.rule for disposed in group.findings)
-                    opened = collections.Counter(
-                        finding.rule for finding in group.open_findings())
-                    if counts:
-                        rows: list[tuple[str,
-                                         ...]] = [("Rule", "Findings", "Open")]
-                        rows.extend((content.code(rule), str(counts[rule]),
-                                     str(opened[rule]))
-                                    for rule in sorted(counts))
-                        content.add_grid_table(rows, [60, 20, 20])
-            return "\n".join(content)
-
-    def _location(self, content: SphinxContent, finding: Finding) -> str:
-        """
-        Return the location of the finding.  If the SDD documents the file of
-        a file artifact, then a location with a line links to the line in the
-        source listing of the SDD, otherwise the file links to the file in the
-        SDD.  The file of a file artifact which the SDD does not document has
-        the format of a path.
-        """
-        artifact = finding.artifact
-        if artifact.display == "-":
-            return _cell(content, finding.location)
-        if artifact.item or artifact.document or \
-                not finding.location.startswith(artifact.display):
-            return _breakable(content, finding.location)
-        rest = content.escape(finding.location[len(artifact.display):])
-        link_hub = self.input("link-hub")
-        assert isinstance(link_hub, LinkHub)
-        try:
-            if finding.line is not None and \
-                    finding.location == f"{artifact.display}:{finding.line}":
-                return link_hub.get_file_line_sdd_link(artifact.display,
-                                                       finding.line,
-                                                       self.mapper)
-            file = link_hub.get_file_sdd_link(artifact.display, self.mapper)
-        except KeyError:
-            file = content.path(artifact.display)
-        return f"{file}{rest}"
-
-    def _code_excerpt(self, content: SphinxContent, finding: Finding) -> None:
-        """
-        Add the reported line of the finding and the two lines before and after
-        it, if the finding has a line in a file of the source directories.
-        """
-        path = source_file(finding.artifact, self._source_directories)
-        if path is None or finding.line is None:
-            return
-        with open(path, "r", encoding="utf-8", errors="replace") as src:
-            lines = src.read().splitlines()
-        if not 0 < finding.line <= len(lines):
-            return
-        first = max(1, finding.line - 2)
-        code = lines[first - 1:finding.line + 2]
-        language = "c" if os.path.splitext(path)[1] in (".c", ".h",
-                                                        ".inc") else "none"
-        content.add("Code")
-        with content.indent(), content.latex_font_size("footnotesize"):
-            with content.directive("code-block",
-                                   value=language,
-                                   options=[
-                                       ":linenos:", f":lineno-start: {first}",
-                                       ":emphasize-lines: "
-                                       f"{finding.line - first + 1}"
-                                   ]):
-                content.append(code)
-
-    def _get_annex_static_analysis(self, ctx: ItemGetValueContext) -> str:
-        with self.section_content(ctx) as (content, _):
-            assert isinstance(content, SphinxContent)
-            analyses = {
-                link.item.uid: link["analysis"]
-                for link in self.item.links_to_parents(
-                    "spamr-inspection-group")
-            }
-            for group in self._groups:
-                with content.section(f"Findings of {analyses[group.item.uid]}",
-                                     label=group.findings_label):
-                    if not group.findings:
-                        content.add(
-                            "The covered analyses reported no finding.")
-                    self._add_sarif_files(content, group)
-                    reports: dict[str, list[_Disposed]] = {}
-                    keys: dict[str, FindingKey] = {}
-                    for disposed in group.findings:
-                        check_identifier(keys, disposed.finding)
-                        reports.setdefault(disposed.finding.identifier,
-                                           []).append(disposed)
-                    for identifier, disposed_list in sorted(
-                            reports.items(), key=_finding_order):
-                        self._add_finding(content, identifier, disposed_list)
-            return "\n".join(content)
-
-    def _relative_path(self, path: str) -> str:
-        return os.path.relpath(
-            path,
-            self.mapper.substitute("${/pkg/component:/deployment-directory}"))
-
-    def _add_sarif_files(self, content: SphinxContent, group: _Group) -> None:
-        """
-        Add the SARIF files of the group which contain findings with their
-        digests, and the count of the other SARIF files.
-        """
-        used = {disposed.path for disposed in group.findings}
-        if used:
-            content.add(
-                "These SARIF files of the covered analyses contain the "
-                "findings:")
-            for path in sorted(used):
-                relative = self._relative_path(path)
-                digest = base64_to_hex_text(hash_file(path))
-                content.add(f"""- .. _{_sarif_label(relative)}:
-
-  {content.path(relative)} with an SHA512 digest of {digest}""")
-        others = [path for path in group.paths if path not in used]
-        if others:
-            directories = list_terms(
-                sorted({
-                    content.path(self._relative_path(os.path.dirname(path)))
-                    for path in others
-                }))
-            content.wrap(f"""The covered analyses produced
-{_count(len(others), "further SARIF file", "further SARIF files")} without a
-finding in {directories}.""")
-
-    def _add_finding(self, content: SphinxContent, identifier: str,
-                     disposed_list: list[_Disposed]) -> None:
-        disposed = disposed_list[0]
-        finding = disposed.finding
-        artifact = finding.artifact
-        title = f"{identifier}: {finding.rule}"
-        if not (artifact.item or artifact.document or artifact.path == "-"):
-            title = f"{title} in {os.path.basename(artifact.display)}"
-        with content.section(title, label=finding_label(identifier)):
-            content.add_definition_item("Location",
-                                        self._location(content, finding))
-            content.add_definition_item("Rule", content.code(finding.rule))
-            content.add_definition_item("Message",
-                                        content.escape(finding.message))
-            self._code_excerpt(content, finding)
-            content.add_definition_item(
-                "Reports", _count(len(disposed_list), "report", "reports"))
-            content.add_definition_item(
-                "SARIF files", ", ".join(
-                    content.reference(_sarif_label(self._relative_path(path)),
-                                      os.path.basename(path)) for path in
-                    sorted({disposed.path
-                            for disposed in disposed_list})))
-            content.add_definition_item("Disposition",
-                                        _disposition(content, disposed))

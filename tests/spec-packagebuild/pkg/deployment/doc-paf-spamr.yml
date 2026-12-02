@@ -81,16 +81,28 @@ links:
   role: input
   uid: ../spamr/metrixplusplus
 - analysis: Cppcheck
-  role: spamr-inspection-group
+  role: results-inspection-group
+  uid: ../spamr/group-cppcheck
+- analysis: Cppcheck
+  role: findings-inspection-group
   uid: ../spamr/group-cppcheck
 - analysis: the Clang Static Analyzer
-  role: spamr-inspection-group
+  role: results-inspection-group
+  uid: ../spamr/group-clang-analyzer
+- analysis: the Clang Static Analyzer
+  role: findings-inspection-group
   uid: ../spamr/group-clang-analyzer
 - analysis: the errata checker
-  role: spamr-inspection-group
+  role: results-inspection-group
+  uid: ../spamr/group-nopinion
+- analysis: the errata checker
+  role: findings-inspection-group
   uid: ../spamr/group-nopinion
 - analysis: the quality scanner
-  role: spamr-inspection-group
+  role: results-inspection-group
+  uid: ../spamr/group-quality-scanner
+- analysis: the quality scanner
+  role: findings-inspection-group
   uid: ../spamr/group-quality-scanner
 - hash: null
   name: source

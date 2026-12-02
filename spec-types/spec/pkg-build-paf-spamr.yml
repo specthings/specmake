@@ -13,8 +13,9 @@ links:
 spec-description: |
   The item shall have a link with the ${pkg-quality-model-role:/spec-name} to the
   quality model. The links with the
-  ${pkg-spamr-inspection-group-role:/spec-name} shall name the inspection
-  groups which the report presents, in the order of the report. Each analysis
+  ${pkg-results-inspection-group-role:/spec-name} shall name the inspection
+  groups whose results the report presents and whose findings the metrics
+  count, in the order of the report. Each analysis
   which a group covers shall be an `analysis` input, so that the report follows
   the analyses. The `metrixplusplus` input shall be the output of metrix++. The
   `rtems` inputs shall be the source directories of the analysed code. The

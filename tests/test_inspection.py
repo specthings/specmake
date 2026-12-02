@@ -343,12 +343,12 @@ Static analysis
 
     These findings have no inspection:
 
-    - :ref:`CPC-GQY46Q <SpamrFindingCPCGQY46Q>`
+    - :ref:`CPC-GQY46Q <FindingCPCGQY46Q>`
 """)
     # The group text, the subject and the rationale are substituted in the
     # context of their item.  The MyST code span of the group text becomes a
     # reStructuredText literal.
-    assert "SpamrFindingCPC7VCNIL>`\n\nThe members of Static analysis " \
+    assert "FindingCPC7VCNIL>`\n\nThe members of Static analysis " \
         "inspect the ``findings``.\n" in text
     assert """Inspection /pkg/inspection/finding-ok
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -396,23 +396,24 @@ Date
     not recorded""" in text
     assert "Judgement\n    unjudged\n" in text
     assert "file dir/gone.txt\n    /pkg/source/test-files: absent\n" in text
-    # The section of an inspection has a label, which a disposition in the
-    # SPAMR references.
+    # The section of an inspection has a label, which a disposition in a
+    # findings annex references.
     assert ".. _InspectionPkgInspectionFindingOk:\n\nInspection " \
         "/pkg/inspection/finding-ok\n" in text
-    # A finding scope references the section of the finding in the SPAMR.
+    # A finding scope references the section of the finding in a findings
+    # annex.
     # The definition list of the inspection relates the inspection to the
     # inspected finding with the state of the check unless it is valid.
     assert "Inspected findings\n    This inspection relates to " \
-        ":ref:`CPC-OVRINA <SpamrFindingCPCOVRINA>` (not\n    baselined).\n" \
+        ":ref:`CPC-OVRINA <FindingCPCOVRINA>` (not\n    baselined).\n" \
         in text
-    # An absent finding has no section in the SPAMR, so the inspection names
-    # it by its identifier without a reference.
+    # An absent finding has no section in a findings annex, so the inspection
+    # names it by its identifier without a reference.
     assert "This inspection relates to CPC-7VCNIL (absent).\n" in text
     # An error box lists the findings without an inspection by their
     # identifiers, each a reference to the section of the finding.
-    assert "    - :ref:`CPC-GQY46Q <SpamrFindingCPCGQY46Q>`\n\n" \
-        "    - :ref:`CPC-BYHUSI <SpamrFindingCPCBYHUSI>`\n" in text
+    assert "    - :ref:`CPC-GQY46Q <FindingCPCGQY46Q>`\n\n" \
+        "    - :ref:`CPC-BYHUSI <FindingCPCBYHUSI>`\n" in text
     assert ".. table::" not in text
     # A round without scopes and without a judgement result has no table.
     text = doc.substitute(
@@ -689,9 +690,9 @@ def test_finding_term():
     content = SphinxContent(context="CC-BY-SA-4.0")
     # A reported finding references its section in the SPAMR.
     assert _finding_term(content, "CPC-A", "valid") == \
-        ":ref:`CPC-A <SpamrFindingCPCA>`"
+        ":ref:`CPC-A <FindingCPCA>`"
     assert _finding_term(content, "CPC-A", "stale") == \
-        ":ref:`CPC-A <SpamrFindingCPCA>` (stale)"
+        ":ref:`CPC-A <FindingCPCA>` (stale)"
     # The SPAMR has no section of a finding which no analysis reports.
     assert _finding_term(content, "CPC-A", "absent") == "CPC-A (absent)"
     assert _finding_term(content, "CPC-A", "lost") == "CPC-A (lost)"

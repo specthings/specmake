@@ -28,6 +28,7 @@ from specitems import Item
 
 from .codecoverage import CodeCoverageProvider
 from .pkgitems import PackageBuildDirector
+from .findings import FindingsProvider
 from .linkhub import SpecMapper
 from .sourcecompare import CompareSourcesProvider
 from .speccompare import CompareSpecsProvider
@@ -48,3 +49,4 @@ class DocumentBuilder(SphinxBuilder):
         CompareSpecsProvider(self)
         SpecDocProvider(self)
         StandardTailoringProvider(self)
+        self.findings = FindingsProvider(self)

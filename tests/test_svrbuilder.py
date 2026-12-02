@@ -26,7 +26,9 @@
 
 # REUSE-IgnoreStart
 
-from specmake import SVRBuilder
+from specitems import MarkdownContent
+
+from specmake import SpamrBuilder, SVRBuilder
 
 from .util import build_document
 
@@ -1512,7 +1514,15 @@ driver, no Newlib reentrancy support, and no file system.
 
     \\end{tiny}
 
-.. unit-test-traceability end"""
+.. unit-test-traceability end
+
+.. findings-summary begin
+
+.. findings-summary end
+
+.. findings-annex begin
+
+.. findings-annex end"""
 
 
 def test_svrbuilder_sdds(caplog, tmpdir):
@@ -1536,3 +1546,80 @@ def test_svrbuilder_sdds(caplog, tmpdir):
 
 
 # REUSE-IgnoreEnd
+
+
+def test_svrbuilder_findings(caplog, tmpdir, monkeypatch):
+    package, text = build_document(
+        caplog, tmpdir, "doc-djf-svr",
+        ["aggregate-test-results", "link-hub", "djf-svr", "paf-spamr"])
+    director = package.director
+    svr_builder = director["/pkg/deployment/doc-djf-svr"]
+    assert isinstance(svr_builder, SVRBuilder)
+
+    # The SVR lists the findings of the group which it links with the findings
+    # inspection group role.
+    annex = svr_builder.mapper.substitute("${.:/findings-annex:1}")
+    assert annex.startswith(""".. _FindingsPkgSpamrGroupCppcheck:
+
+Findings of Cppcheck
+--------------------
+""")
+    assert ".. _FindingCPC" in annex
+    assert "Findings of the Clang Static Analyzer" not in annex
+
+    # Any document summarizes the results of a group which it links with the
+    # results inspection group role.  The summary refers to the annex of the
+    # same document.
+    summary = svr_builder.mapper.substitute("${.:/findings-summary:1}")
+    assert summary.startswith(".. _FindingsSummaryPkgSpamrGroupCppcheck:\n")
+    assert "Section :ref:`FindingsPkgSpamrGroupCppcheck`" in \
+        " ".join(summary.split())
+
+    # The generated document contains the summary and the annex.  The summary
+    # of a group whose findings the SVR lists refers to the annex of the SVR.
+    # The summary of a group whose findings only the SPAMR lists through the
+    # SPAMR inspection group role cites the SPAMR.
+    flat = " ".join(text.split())
+    assert ".. _FindingsPkgSpamrGroupCppcheck:" in text
+    assert "Findings of Cppcheck" in text
+    assert "Section :ref:`FindingsPkgSpamrGroupCppcheck` " \
+        "lists each finding." in flat
+    assert ".. _FindingsSummaryPkgSpamrGroupClangAnalyzer:" in text
+    assert "The annex of the findings of " \
+        ":cite:`PkgDeploymentDocPafSpamr` lists each finding." in flat
+    assert "Findings of the Clang Static Analyzer" not in text
+
+    # The summary and the annex support the format of the document.
+    monkeypatch.setattr(svr_builder.mapper,
+                        "create_content",
+                        lambda section_level=0: MarkdownContent(
+                            section_level, context=svr_builder.mapper.context))
+    summary = svr_builder.mapper.substitute("${.:/findings-summary:1}")
+    assert summary.startswith(
+        "(FindingsSummaryPkgSpamrGroupCppcheck)=\n\n#### Cppcheck\n")
+    assert "{ref}`FindingsPkgSpamrGroupCppcheck` lists" in \
+        summary
+    assert "{cite}`PkgDeploymentDocPafSpamr`" in summary
+    assert "| ``checkersReport``" in summary
+    annex = svr_builder.mapper.substitute("${.:/findings-annex:1}")
+    assert "(FindingsSarifd608daa58a2a88d9)=\n\n- `build/src/spamr/" \
+        "cppcheck/cppcheck.sarif` with an SHA512 digest of " in annex
+    assert "(FindingCPCGQY46Q)=\n\n##### CPC-GQY46Q: " \
+        "checkersReport\n" in annex
+    assert "SARIF files\n: {ref}`cppcheck.sarif " \
+        "<FindingsSarifd608daa58a2a88d9>`" in annex
+    monkeypatch.undo()
+
+    # A document lists the findings of each group which it links with the
+    # findings inspection group role, also if another document lists them.
+    director.build_package(only=["/pkg/deployment/doc-paf-spamr"])
+    spamr_builder = director["/pkg/deployment/doc-paf-spamr"]
+    assert isinstance(spamr_builder, SpamrBuilder)
+    spamr_annex = spamr_builder.mapper.substitute("${.:/findings-annex:1}")
+    assert "Findings of Cppcheck" in spamr_annex
+    assert "Findings of the Clang Static Analyzer" in spamr_annex
+    group = spamr_builder.findings.group(
+        director.item_cache["/pkg/spamr/group-cppcheck"])
+    assert spamr_builder.findings.where(
+        spamr_builder.mapper.create_content(), group) == \
+        "Section :ref:`FindingsPkgSpamrGroupCppcheck`"

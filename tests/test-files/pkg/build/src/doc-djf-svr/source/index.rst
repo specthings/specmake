@@ -41,3 +41,11 @@ ${.:/unit-verification}
 .. unit-test-traceability begin
 ${.:/unit-test-traceability}
 .. unit-test-traceability end
+
+.. findings-summary begin
+${.:/findings-summary}
+.. findings-summary end
+
+.. findings-annex begin
+${.:/findings-annex}
+.. findings-annex end

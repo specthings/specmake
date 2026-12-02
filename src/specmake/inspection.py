@@ -174,8 +174,8 @@ def _scope_name(scope: dict) -> str:
 
 
 def finding_label(identifier: str) -> str:
-    """ Return the label of the section of the finding in the SPAMR. """
-    return f"SpamrFinding{identifier.replace('-', '')}"
+    """ Return the label of the section of the finding in a findings annex. """
+    return f"Finding{identifier.replace('-', '')}"
 
 
 def inspection_label(item: Item) -> str:
@@ -770,8 +770,8 @@ def _add_inspected_findings(content: TextContent, findings: list[str]) -> None:
 def _finding_term(content: TextContent, identifier: str, state: str) -> str:
     """
     Return the term of the inspected finding with its state unless it is
-    valid.  The SPAMR has a section only for a finding which an analysis
-    reports, so an absent or a lost finding gets no reference.
+    valid.  A findings annex has a section only for a finding which an
+    analysis reports, so an absent or a lost finding gets no reference.
     """
     if state in (State.ABSENT.value, State.LOST.value):
         return f"{content.escape(identifier)} ({state})"

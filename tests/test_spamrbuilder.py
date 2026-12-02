@@ -32,12 +32,13 @@ import re
 from pathlib import Path
 
 import pytest
-from specitems import SphinxContent
+from specitems import MarkdownContent, SphinxContent
 
 from specmake import SpamrBuilder
 import specmake.spamrbuilder
 from specmake.sarif import Artifact, Finding, Position
-from specmake.spamrbuilder import _METRICS, _Group, _load_code_metrics
+from specmake.findings import Group
+from specmake.spamrbuilder import _METRICS, _load_code_metrics
 
 from .util import build_document, get_document_text
 
@@ -150,8 +151,8 @@ requirements.
 
 - /rtems/req/action
 
-Section :ref:`SpamrFindingsPkgSpamrGroupQualityScanner` lists each finding with
-its disposition.
+Section :ref:`FindingsPkgSpamrGroupQualityScanner` lists each finding with its
+disposition.
 
 The package has 1 pre-qualified API function. 0 of them have a requirement with
 an associated validation.
@@ -223,8 +224,8 @@ threshold. The file
 contains the values of all regions.
 
 The analysis Quality scanner found an open finding in 1 document file and in 2
-items. Section :ref:`SpamrFindingsPkgSpamrGroupQualityScanner` lists each
-finding with its disposition.
+items. Section :ref:`FindingsPkgSpamrGroupQualityScanner` lists each finding
+with its disposition.
 
 The analysis scanned these documents:
 
@@ -232,7 +233,7 @@ The analysis scanned these documents:
 
 - /pkg/source/doc-b
 
-.. _SpamrResultsPkgSpamrGroupCppcheck:
+.. _FindingsSummaryPkgSpamrGroupCppcheck:
 
 Cppcheck
 --------
@@ -240,7 +241,7 @@ Cppcheck
 The members inspect the findings of Cppcheck.
 
 The covered analyses reported 7 findings. 1 finding has a disposition. Section
-:ref:`SpamrFindingsPkgSpamrGroupCppcheck` lists each finding.
+:ref:`FindingsPkgSpamrGroupCppcheck` lists each finding.
 
 .. table::
     :class: longtable
@@ -260,7 +261,7 @@ The covered analyses reported 7 findings. 1 finding has a disposition. Section
     | ``variableScope`` | 2 | 1 |
     +-+-+-+
 
-.. _SpamrResultsPkgSpamrGroupClangAnalyzer:
+.. _FindingsSummaryPkgSpamrGroupClangAnalyzer:
 
 CLANG Static Analyzer
 ---------------------
@@ -268,7 +269,7 @@ CLANG Static Analyzer
 The members inspect the findings of the CLANG Static Analyzer.
 
 The covered analyses reported 2 findings. 0 findings have a disposition.
-Section :ref:`SpamrFindingsPkgSpamrGroupClangAnalyzer` lists each finding.
+Section :ref:`FindingsPkgSpamrGroupClangAnalyzer` lists each finding.
 
 .. table::
     :class: longtable
@@ -282,7 +283,7 @@ Section :ref:`SpamrFindingsPkgSpamrGroupClangAnalyzer` lists each finding.
     | ``deadcode.DeadStores`` | 1 | 1 |
     +-+-+-+
 
-.. _SpamrResultsPkgSpamrGroupNopinion:
+.. _FindingsSummaryPkgSpamrGroupNopinion:
 
 Errata checker
 --------------
@@ -290,7 +291,7 @@ Errata checker
 The members inspect the findings of the errata checker.
 
 The covered analyses reported 3 findings. 1 finding has a disposition. Section
-:ref:`SpamrFindingsPkgSpamrGroupNopinion` lists each finding.
+:ref:`FindingsPkgSpamrGroupNopinion` lists each finding.
 
 .. table::
     :class: longtable
@@ -304,7 +305,7 @@ The covered analyses reported 3 findings. 1 finding has a disposition. Section
     | ``TN-0011/atomic-not-aligned`` | 1 | 1 |
     +-+-+-+
 
-.. _SpamrResultsPkgSpamrGroupQualityScanner:
+.. _FindingsSummaryPkgSpamrGroupQualityScanner:
 
 Quality scanner
 ---------------
@@ -312,7 +313,7 @@ Quality scanner
 The members inspect the open TBD and TBC markers.
 
 The covered analyses reported 4 findings. 0 findings have a disposition.
-Section :ref:`SpamrFindingsPkgSpamrGroupQualityScanner` lists each finding.
+Section :ref:`FindingsPkgSpamrGroupQualityScanner` lists each finding.
 
 .. table::
     :class: longtable
@@ -326,18 +327,18 @@ Section :ref:`SpamrFindingsPkgSpamrGroupQualityScanner` lists each finding.
     | ``TBD`` | 2 | 2 |
     +-+-+-+
 
-.. _SpamrFindingsPkgSpamrGroupCppcheck:
+.. _FindingsPkgSpamrGroupCppcheck:
 
 Findings of Cppcheck
 --------------------
 
 These SARIF files of the covered analyses contain the findings:
 
-- .. _SpamrSarifd608daa58a2a88d9:
+.. _FindingsSarifd608daa58a2a88d9:
 
-  :file:`build/src/spamr/cppcheck/cppcheck.sarif` with an SHA512 digest of 5301b9bf50b585ca34636dab78a4301af0e6cb8c7168834a2ee5d4826b29f14d2e0c47b1d6cf83b438598dc1be1840951b045734c45a3634bd56b03e28112021
+- :file:`build/src/spamr/cppcheck/cppcheck.sarif` with an SHA512 digest of 5301b9bf50b585ca34636dab78a4301af0e6cb8c7168834a2ee5d4826b29f14d2e0c47b1d6cf83b438598dc1be1840951b045734c45a3634bd56b03e28112021
 
-.. _SpamrFindingCPCGQY46Q:
+.. _FindingCPCGQY46Q:
 
 CPC-GQY46Q: checkersReport
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -355,12 +356,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     **open**
 
-.. _SpamrFindingCPCAW4UEL:
+.. _FindingCPCAW4UEL:
 
 CPC-AW4UEL: syntaxError in c.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -378,12 +379,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     **open**
 
-.. _SpamrFindingCPCOVRINA:
+.. _FindingCPCOVRINA:
 
 CPC-OVRINA: variableScope in a.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -401,13 +402,13 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     compliant (:ref:`/pkg/spamr/inspection-cppcheck
     <InspectionPkgSpamrInspectionCppcheck>`)
 
-.. _SpamrFindingCPCBYHUSI:
+.. _FindingCPCBYHUSI:
 
 CPC-BYHUSI: missingIncludeSystem in b.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -425,12 +426,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     **open**
 
-.. _SpamrFindingCPC7VCNIL:
+.. _FindingCPC7VCNIL:
 
 CPC-7VCNIL: variableScope in b.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -448,12 +449,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     **open**
 
-.. _SpamrFindingCPCGZXWYB:
+.. _FindingCPCGZXWYB:
 
 CPC-GZXWYB: unusedFunction in dev ice.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -471,12 +472,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     **open**
 
-.. _SpamrFindingCPCA3GPTL:
+.. _FindingCPCA3GPTL:
 
 CPC-A3GPTL: unusedFunction in driver#1.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -494,26 +495,26 @@ Reports
     1 report
 
 SARIF files
-    :ref:`cppcheck.sarif <SpamrSarifd608daa58a2a88d9>`
+    :ref:`cppcheck.sarif <FindingsSarifd608daa58a2a88d9>`
 
 Disposition
     **open**
 
-.. _SpamrFindingsPkgSpamrGroupClangAnalyzer:
+.. _FindingsPkgSpamrGroupClangAnalyzer:
 
 Findings of the Clang Static Analyzer
 -------------------------------------
 
 These SARIF files of the covered analyses contain the findings:
 
-- .. _SpamrSarifd006670b3a7e0c23:
+.. _FindingsSarifd006670b3a7e0c23:
 
-  :file:`build/src/spamr/clang-analyzer/2026-10-13-100000-1-1/report-a.sarif` with an SHA512 digest of f7d3cbe5b6414a1a2e5e665e940ce223cf48dbb583afbe0340818a0832e3fb73d8526e5692a5231eaf55f2a2d80172477dd1b83bfcc3a4b26a4e857b2c2af0d7
+- :file:`build/src/spamr/clang-analyzer/2026-10-13-100000-1-1/report-a.sarif` with an SHA512 digest of f7d3cbe5b6414a1a2e5e665e940ce223cf48dbb583afbe0340818a0832e3fb73d8526e5692a5231eaf55f2a2d80172477dd1b83bfcc3a4b26a4e857b2c2af0d7
 
 The covered analyses produced 1 further SARIF file without a finding in
 :file:`build/src/spamr/clang-analyzer/2026-10-13-100000-1-1`.
 
-.. _SpamrFindingCSAETJGPL:
+.. _FindingCSAETJGPL:
 
 CSA-ETJGPL: deadcode.DeadStores in iovprintf.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -531,12 +532,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`report-a.sarif <SpamrSarifd006670b3a7e0c23>`
+    :ref:`report-a.sarif <FindingsSarifd006670b3a7e0c23>`
 
 Disposition
     **open**
 
-.. _SpamrFindingCSATXAZTL:
+.. _FindingCSATXAZTL:
 
 CSA-TXAZTL: core.NullDereference in heap.c
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -554,23 +555,23 @@ Reports
     1 report
 
 SARIF files
-    :ref:`report-a.sarif <SpamrSarifd006670b3a7e0c23>`
+    :ref:`report-a.sarif <FindingsSarifd006670b3a7e0c23>`
 
 Disposition
     **open**
 
-.. _SpamrFindingsPkgSpamrGroupNopinion:
+.. _FindingsPkgSpamrGroupNopinion:
 
 Findings of the errata checker
 ------------------------------
 
 These SARIF files of the covered analyses contain the findings:
 
-- .. _SpamrSarif3fd0a09846236369:
+.. _FindingsSarif3fd0a09846236369:
 
-  :file:`build/src/spamr/nopinion/nopinion.sarif` with an SHA512 digest of a4f1fd9c764af9c3d407c2f972dbe69e32416e1d2e85bf2e07780bde49881d358678cd307157813509a95402fbfa8a3552fdb801a91be3aa355e781d95357649
+- :file:`build/src/spamr/nopinion/nopinion.sarif` with an SHA512 digest of a4f1fd9c764af9c3d407c2f972dbe69e32416e1d2e85bf2e07780bde49881d358678cd307157813509a95402fbfa8a3552fdb801a91be3aa355e781d95357649
 
-.. _SpamrFindingNOPJTB64K:
+.. _FindingNOPJTB64K:
 
 NOP-JTB64K: TN-0009/back-to-back-store in app.exe
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -588,12 +589,12 @@ Reports
     1 report
 
 SARIF files
-    :ref:`nopinion.sarif <SpamrSarif3fd0a09846236369>`
+    :ref:`nopinion.sarif <FindingsSarif3fd0a09846236369>`
 
 Disposition
     **open**
 
-.. _SpamrFindingNOP5U2JQX:
+.. _FindingNOP5U2JQX:
 
 NOP-5U2JQX: TN-0009/back-to-back-store in librtemscpu.a(m.o)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -611,13 +612,13 @@ Reports
     1 report
 
 SARIF files
-    :ref:`nopinion.sarif <SpamrSarif3fd0a09846236369>`
+    :ref:`nopinion.sarif <FindingsSarif3fd0a09846236369>`
 
 Disposition
     not applicable (:ref:`/pkg/spamr/inspection-nopinion
     <InspectionPkgSpamrInspectionNopinion>`)
 
-.. _SpamrFindingNOPTLSLEN:
+.. _FindingNOPTLSLEN:
 
 NOP-TLSLEN: TN-0011/atomic-not-aligned in librtemscpu.a(n.o)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -635,23 +636,23 @@ Reports
     1 report
 
 SARIF files
-    :ref:`nopinion.sarif <SpamrSarif3fd0a09846236369>`
+    :ref:`nopinion.sarif <FindingsSarif3fd0a09846236369>`
 
 Disposition
     **open**
 
-.. _SpamrFindingsPkgSpamrGroupQualityScanner:
+.. _FindingsPkgSpamrGroupQualityScanner:
 
 Findings of the quality scanner
 -------------------------------
 
 These SARIF files of the covered analyses contain the findings:
 
-- .. _SpamrSarif6dd20c2a6c490026:
+.. _FindingsSarif6dd20c2a6c490026:
 
-  :file:`build/src/spamr/quality-scanner/tbd-tbc-in-documentation-sources.sarif` with an SHA512 digest of f38617c7980fcff327b1453c8ee3187248b161be2fd5426c8e79af7e944130e8719d8483ca2269793c94efb29e19af93e556b99c7dd364f113436293f705ca94
+- :file:`build/src/spamr/quality-scanner/tbd-tbc-in-documentation-sources.sarif` with an SHA512 digest of f38617c7980fcff327b1453c8ee3187248b161be2fd5426c8e79af7e944130e8719d8483ca2269793c94efb29e19af93e556b99c7dd364f113436293f705ca94
 
-.. _SpamrFindingQSC52256U:
+.. _FindingQSC52256U:
 
 QSC-52256U: TBC
 ^^^^^^^^^^^^^^^
@@ -669,12 +670,13 @@ Reports
     1 report
 
 SARIF files
-    :ref:`tbd-tbc-in-documentation-sources.sarif <SpamrSarif6dd20c2a6c490026>`
+    :ref:`tbd-tbc-in-documentation-sources.sarif
+    <FindingsSarif6dd20c2a6c490026>`
 
 Disposition
     **open**
 
-.. _SpamrFindingQSCO5IZWM:
+.. _FindingQSCO5IZWM:
 
 QSC-O5IZWM: TBD
 ^^^^^^^^^^^^^^^
@@ -692,12 +694,13 @@ Reports
     1 report
 
 SARIF files
-    :ref:`tbd-tbc-in-documentation-sources.sarif <SpamrSarif6dd20c2a6c490026>`
+    :ref:`tbd-tbc-in-documentation-sources.sarif
+    <FindingsSarif6dd20c2a6c490026>`
 
 Disposition
     **open**
 
-.. _SpamrFindingQSC3B57TE:
+.. _FindingQSC3B57TE:
 
 QSC-3B57TE: TBC
 ^^^^^^^^^^^^^^^
@@ -715,12 +718,13 @@ Reports
     1 report
 
 SARIF files
-    :ref:`tbd-tbc-in-documentation-sources.sarif <SpamrSarif6dd20c2a6c490026>`
+    :ref:`tbd-tbc-in-documentation-sources.sarif
+    <FindingsSarif6dd20c2a6c490026>`
 
 Disposition
     **open**
 
-.. _SpamrFindingQSCN6LNMA:
+.. _FindingQSCN6LNMA:
 
 QSC-N6LNMA: TBD
 ^^^^^^^^^^^^^^^
@@ -738,7 +742,8 @@ Reports
     1 report
 
 SARIF files
-    :ref:`tbd-tbc-in-documentation-sources.sarif <SpamrSarif6dd20c2a6c490026>`
+    :ref:`tbd-tbc-in-documentation-sources.sarif
+    <FindingsSarif6dd20c2a6c490026>`
 
 Disposition
     **open**
@@ -822,21 +827,25 @@ Disposition
                       Artifact("a.c", "a.c", None, None), None, "m",
                       Position("a.c:3"))
     content = spamr_builder.mapper.create_content()
-    location = spamr_builder._location(content, finding)
+    location = spamr_builder.findings._location(content, finding)
     assert location.replace(str(tmpdir), "") == \
         "`a.c </pkg/doc-ddf-sdd/html/a_8c.html>`__:3"
     finding = Finding("cppcheck", "variableScope",
                       Artifact("a.c", "a.c", None, None), None, "m",
                       Position("a.c:3", 3))
-    location = spamr_builder._location(content, finding)
+    location = spamr_builder.findings._location(content, finding)
     assert location.replace(str(tmpdir), "") == \
         "`a.c:3 </pkg/doc-ddf-sdd/html/a_8c_source.html#l00003>`__"
 
     # Check the content without findings and thresholds
     group_item = director.item_cache["/pkg/spamr/group-cppcheck"]
-    monkeypatch.setattr(spamr_builder, "_group",
-                        lambda group: _Group(group, [], []))
-    spamr_builder.__dict__["_groups"] = [_Group(group_item, [], [])]
+    monkeypatch.setattr(spamr_builder.findings, "group",
+                        lambda group: Group(group, [], []))
+    monkeypatch.setattr(spamr_builder.findings, "listed_groups",
+                        lambda: [(group_item, "Cppcheck")])
+    monkeypatch.setattr(spamr_builder.findings, "results_groups",
+                        lambda: [(group_item, "Cppcheck")])
+    spamr_builder.__dict__["_groups"] = [Group(group_item, [], [])]
     thresholds = dict((key, None) for key in spamr_builder._thresholds)
     spamr_builder.__dict__["_thresholds"] = thresholds
     mapper = spamr_builder.mapper
@@ -845,15 +854,15 @@ Disposition
         ("annex-files", "No file exceeds the threshold."),
     ):
         assert mapper.substitute(f"${{.:/{name}}}") == text
-    assert mapper.substitute("${.:/annex-static-analysis:1}") == """\
-.. _SpamrFindingsPkgSpamrGroupCppcheck:
+    assert mapper.substitute("${.:/findings-annex:1}") == """\
+.. _FindingsPkgSpamrGroupCppcheck:
 
 Findings of Cppcheck
 --------------------
 
 The covered analyses reported no finding."""
-    assert mapper.substitute("${.:/static-analysis:1}") == """\
-.. _SpamrResultsPkgSpamrGroupCppcheck:
+    assert mapper.substitute("${.:/findings-summary:1}") == """\
+.. _FindingsSummaryPkgSpamrGroupCppcheck:
 
 Cppcheck
 --------
@@ -861,7 +870,7 @@ Cppcheck
 The members inspect the findings of Cppcheck.
 
 The covered analyses reported 0 findings. 0 findings have a disposition.
-Section :ref:`SpamrFindingsPkgSpamrGroupCppcheck` lists each finding."""
+Section :ref:`FindingsPkgSpamrGroupCppcheck` lists each finding."""
     spamr_builder.__dict__["_issues"] = []
     assert mapper.substitute("${.:/sprs-and-ncrws}") == "No RID is open."
     spamr_builder.__dict__["_requirements"] = []
@@ -872,8 +881,8 @@ validation."""
     assert mapper.substitute("${.:/requirements-completeness}") == \
         "The analysis Quality scanner found an open finding in 0 of 0 " \
         "related\nrequirements.\n\nSection " \
-        ":ref:`SpamrFindingsPkgSpamrGroupQualityScanner` lists each finding " \
-        "with\nits disposition."
+        ":ref:`FindingsPkgSpamrGroupQualityScanner` lists each finding " \
+        "with its\ndisposition."
     requirement = spamr_builder.input("spec").item_cache["/rtems/req/func"]
     requirement.view["validated"] = True
     spamr_builder.__dict__["_requirements"] = [requirement]
@@ -904,34 +913,56 @@ validation."""
     (sources / "a.c").write_text("    int a;\nint b;\nint c;\nint d;\n",
                                  encoding="utf-8")
     (sources / "a.S").write_text("nop\n", encoding="utf-8")
-    spamr_builder.__dict__["_source_directories"] = [str(sources)]
+    monkeypatch.setattr(spamr_builder.findings, "source_directories",
+                        lambda: [str(sources)])
 
     def _excerpt(path: str, line: int | None) -> str:
         content = spamr_builder.mapper.create_content()
         assert isinstance(content, SphinxContent)
         finding = Finding("clang", "r", Artifact(path, path, None, None), None,
                           "m", Position(path, line))
-        spamr_builder._code_excerpt(content, finding)
+        spamr_builder.findings._code_excerpt(content, finding)
         return "\n".join(content).replace("\u200b", "")
 
-    assert _excerpt("a.c", 2) == """Code
-    .. raw:: latex
+    assert _excerpt("a.c", 2) == """.. raw:: latex
 
-        \\begin{footnotesize}
+    \\begin{footnotesize}
 
-    .. code-block:: c
-        :linenos:
-        :lineno-start: 1
-        :emphasize-lines: 2
+.. code-block:: c
+    :linenos:
+    :lineno-start: 1
+    :emphasize-lines: 2
 
-            int a;
-        int b;
-        int c;
-        int d;
+        int a;
+    int b;
+    int c;
+    int d;
 
-    .. raw:: latex
+.. raw:: latex
 
-        \\end{footnotesize}"""
+    \\end{footnotesize}"""
+    content = MarkdownContent(context="CC-BY-SA-4.0")
+    spamr_builder.findings._code_excerpt(
+        content,
+        Finding("clang", "r", Artifact("a.c", "a.c", None, None), None, "m",
+                Position("a.c", 2)))
+    assert content.join() == """```{raw} latex
+\\begin{footnotesize}
+```
+
+```{code-block} c
+:linenos:
+:lineno-start: 1
+:emphasize-lines: 2
+    int a;
+int b;
+int c;
+int d;
+```
+
+```{raw} latex
+\\end{footnotesize}
+```"""
     assert ":emphasize-lines: 1" in _excerpt("a.S", 1)
     assert "code-block:: none" in _excerpt("a.S", 1)
     assert _excerpt("a.c", 9) == ""
