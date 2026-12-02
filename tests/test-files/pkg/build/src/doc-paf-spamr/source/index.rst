@@ -24,9 +24,9 @@ ${.:/code-metrics}
 
 ${.:/user-documentation-completeness}
 
-${.:/static-analysis:1}
+${.:/findings-summary:1}
 
-${.:/annex-static-analysis:1}
+${.:/findings-annex:1}
 
 ${.:/annex-functions}
 

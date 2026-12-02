@@ -1,0 +1,34 @@
+SPDX-License-Identifier: CC-BY-SA-4.0 OR BSD-2-Clause
+copyrights:
+- Copyright (C) 2026 embedded brains GmbH & Co. KG
+enabled-by: true
+links:
+- role: spec-member
+  uid: root
+- role: spec-refinement
+  spec-key: role
+  spec-value: results-inspection-group
+  uid: link
+spec-description: null
+spec-example: null
+spec-info:
+  dict:
+    attributes:
+      analysis:
+        description: |
+          It shall be the name of the analysis which the group covers with
+          its article, for example *the Clang Static Analyzer*.
+        spec-type: str
+    description: |
+      It defines the results inspection group role of links.  The link source
+      shall be a document and the link target shall be an inspection group.
+      The summary of the analysis results of the document presents the
+      results of the analyses which the group covers in the order of the
+      links.  The summary refers to the document which lists the findings of
+      the group.
+      Each analysis which the group covers shall be an input of the document,
+      so that a change of its reports rebuilds the document.
+    mandatory-attributes: all
+spec-name: Results Inspection Group Link Role
+spec-type: pkg-results-inspection-group-role
+type: spec

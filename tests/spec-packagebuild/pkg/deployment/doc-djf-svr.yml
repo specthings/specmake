@@ -30,6 +30,31 @@ files: []
 hash: null
 license-info: []
 links:
+- analysis: Cppcheck
+  role: findings-inspection-group
+  uid: ../spamr/group-cppcheck
+- analysis: Cppcheck
+  role: results-inspection-group
+  uid: ../spamr/group-cppcheck
+- analysis: the Clang Static Analyzer
+  role: results-inspection-group
+  uid: ../spamr/group-clang-analyzer
+- hash: null
+  name: analysis
+  role: input
+  uid: ../spamr/cppcheck
+- hash: null
+  name: analysis
+  role: input
+  uid: ../spamr/clang-analyzer
+- hash: null
+  name: rtems
+  role: input
+  uid: ../spamr/rtems-qual-only
+- hash: null
+  name: rtems
+  role: input
+  uid: ../spamr/rtems
 - hash: null
   name: component
   role: input

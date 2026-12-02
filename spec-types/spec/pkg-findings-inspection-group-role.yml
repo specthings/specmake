@@ -7,7 +7,7 @@ links:
   uid: root
 - role: spec-refinement
   spec-key: role
-  spec-value: spamr-inspection-group
+  spec-value: findings-inspection-group
   uid: link
 spec-description: null
 spec-example: null
@@ -22,11 +22,14 @@ spec-info:
           the title *Findings of* followed by this name.
         spec-type: str
     description: |
-      It defines the SPAMR inspection group role of links.  The link target
-      shall be an inspection group.  The software product assurance milestone
-      report presents the findings of the analyses which the group covers, each
-      with its disposition, in the order of the links.
+      It defines the findings inspection group role of links.  The link source
+      shall be a document and the link target shall be an inspection group.
+      The annex of the findings of the document presents the
+      findings of the analyses which the group covers, each with its
+      disposition, in the order of the links.
+      Each analysis which the group covers shall be an input of the document,
+      so that a change of its reports rebuilds the document.
     mandatory-attributes: all
-spec-name: SPAMR Inspection Group Link Role
-spec-type: pkg-spamr-inspection-group-role
+spec-name: Findings Inspection Group Link Role
+spec-type: pkg-findings-inspection-group-role
 type: spec
