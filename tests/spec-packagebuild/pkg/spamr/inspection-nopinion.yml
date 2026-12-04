@@ -4,7 +4,7 @@ copyrights:
 date: '2026-11-25'
 enabled-by: paf-spamr
 links:
-- role: inspected
+- role: inspection-subject
   uid: nopinion
   scopes:
   - scope: finding

@@ -7,7 +7,7 @@ enabled-by:
   - inspection-error
 date: '2026-11-24'
 links:
-- role: inspected
+- role: inspection-subject
   uid: ../spamr/rtems
   scopes:
   - scope: finding

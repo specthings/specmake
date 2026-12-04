@@ -4,7 +4,7 @@ copyrights:
 enabled-by: inspection
 date: null
 links:
-- role: inspected
+- role: inspection-subject
   uid: ../source/test-files
   scopes:
   - scope: file

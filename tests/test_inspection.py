@@ -30,10 +30,11 @@ import shutil
 
 import pytest
 
-from specitems import (CommonMarkContent, SphinxContent, data_digest,
-                       hash_file_lines, load_data)
+from specitems import (CommonMarkContent, SphinxContent, create_unique_link,
+                       data_digest, hash_file_lines, lines_digest, load_data)
 
 from specmake.cliupdateinspections import cliupdateinspections
+from specmake.directorystate import reference_directory
 from specmake.inspection import (State, _add_inspected_findings, _finding_term,
                                  baseline, item_digest, renew)
 
@@ -88,6 +89,11 @@ def test_inspection_check(caplog, tmpdir):
     assert states[(f"{pre}new-round", "file dir/a.txt")] == "valid"
     assert not any(uid == f"{pre}old-round" for uid, _ in states)
     assert states[(f"{pre}item-scope", "item")] == "not baselined"
+    # A reference takes the directory of the directory state which provides
+    # its files.
+    assert states[(f"{pre}file-reference", "file dir/a.txt")] == "valid"
+    assert states[(f"{pre}file-reference", "file dir/e.txt")] == \
+        "not checked"
     gone = "CPC-2KHYYB Cppcheck variableScope cpukit/gone.c: The scope of the " \
         "variable 'z' can be reduced."
     assert states[(f"{pre}finding-ok",
@@ -148,8 +154,8 @@ def test_inspection_check(caplog, tmpdir):
         for result in report["results"] if result["fails-strict"]
     })
     assert strict == [
-        "lost", "not baselined", "stale", "superseded", "undispositioned",
-        "unjudged", "unrelated", "untracked"
+        "lost", "not baselined", "not checked", "stale", "superseded",
+        "undispositioned", "unjudged", "unrelated", "untracked"
     ]
 
     details = {
@@ -248,7 +254,7 @@ def test_inspection_superseded_target(caplog, tmpdir):
     uid = f"{pre}sample-superseded"
     new = renew(data, uid, report)
     assert new["links"][1] == {
-        "role": "inspected",
+        "role": "inspection-subject",
         "uid": f"{pre}new-round",
         "scopes": [{
             "scope": "item",
@@ -267,8 +273,9 @@ def test_inspection_superseded_target(caplog, tmpdir):
     # A report built for another inspected item is rejected.
     data = load_data(str(_INSPECTIONS / "sample-superseded.yml"))
     data["links"][0]["uid"] = "split-old"
-    with pytest.raises(ValueError,
-                       match="the inspected links of .* changed since"):
+    with pytest.raises(
+            ValueError,
+            match="the inspection subject links of .* changed since"):
         renew(data, uid, report)
 
 
@@ -285,6 +292,46 @@ def test_inspection_check_no_analysis(caplog, tmpdir):
                        "analysis /pkg/spamr/rtems is no directory "
                        "state with SARIF files$"):
         package.director["/pkg/inspection/check"].build()
+
+
+def test_inspection_check_no_state(caplog, tmpdir):
+    package = create_package(caplog, Path(tmpdir), Path("spec-packagebuild"),
+                             ["inspection", "inspection-no-state"])
+    with pytest.raises(ValueError,
+                       match="^/pkg/inspection/finding-no-state: the "
+                       "analysis /ref/test-files is no directory "
+                       "state with SARIF files$"):
+        package.director["/pkg/inspection/check"].build()
+
+
+def test_reference_directory(caplog, tmpdir):
+    package = create_package(caplog, Path(tmpdir), Path("spec-packagebuild"),
+                             ["inspection"])
+    director = package.director
+    item_cache = director.item_cache
+    reference = item_cache["/ref/misc"]
+    assert reference_directory(director, reference) is None
+    component = item_cache["/pkg/component"]
+    create_unique_link(component, reference, {
+        "role": "reference-directory",
+        "uid": reference.uid
+    })
+    with pytest.raises(ValueError,
+                       match="^/ref/misc: /pkg/component provides the files "
+                       "of the reference but is no directory state$"):
+        reference_directory(director, reference)
+    reference = item_cache["/ref/test-files"]
+    assert reference_directory(
+        director, reference) == director["/pkg/source/test-files"].directory
+    create_unique_link(item_cache["/pkg/source/a"], reference, {
+        "role": "reference-directory",
+        "uid": reference.uid
+    })
+    with pytest.raises(ValueError,
+                       match="^/ref/test-files: the directory states "
+                       "/pkg/source/test-files, /pkg/source/a provide the "
+                       "files of the reference$"):
+        reference_directory(director, reference)
 
 
 def test_inspection_finding_identity(caplog, tmpdir):
@@ -485,15 +532,14 @@ def test_state_fails():
 
 
 def test_lines_digest():
-    # The content search computes the digest of specitems.hash_file_lines()
-    # on lines in memory.  Both have to agree.
+    # The content search of specitems computes the digest of
+    # hash_file_lines() on lines in memory.  Both have to agree.
     path = Path(__file__).parent / "test-files" / "quality-scanner" / "doc" / \
         "chapter.rst"
     lines = path.read_bytes().splitlines()
     for ranges in ([(1, 2)], [(1, 1), (3, 6)], [(6, 6)], [(5, 9)]):
-        # pylint: disable=protected-access
-        assert specmake.inspection._lines_digest(lines, ranges) == \
-            hash_file_lines(str(path), ranges)
+        assert lines_digest(lines,
+                            ranges) == hash_file_lines(str(path), ranges)
 
 
 def _report(uid: str, digests: list[list[tuple[dict, str | None]]]) -> dict:
@@ -556,7 +602,8 @@ def test_baseline():
     data["links"][1]["scopes"][0]["file"] = "dir/b.txt"
     with pytest.raises(
             ValueError,
-            match="the inspected links of /i changed since the build"):
+            match="the inspection subject links of /i changed since the build"
+    ):
         baseline(data, "/i", report)
 
 
@@ -581,7 +628,7 @@ def test_renew():
         "uid": "/i"
     }, {
         "role":
-        "inspected",
+        "inspection-subject",
         "uid":
         "../source/test-files",
         "scopes": [{

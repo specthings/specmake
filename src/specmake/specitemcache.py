@@ -24,6 +24,7 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+import functools
 from typing import Callable, Iterable
 
 from specitems import Item
@@ -32,6 +33,7 @@ from specware import (get_items_by_type_map, get_item_types_by_prefix,
                       get_interface_and_requirement_items,
                       get_requirement_items, validate)
 
+from .directorystate import subject_directory
 from .pkgitems import BuildItem, PackageBuildDirector
 
 
@@ -52,9 +54,12 @@ class SpecItemCacheBase(BuildItem):
         """
         Validate the specification from its root with the validator.
 
-        The validation sets the views of the related items.
+        The validation sets the views of the related items.  The directory
+        states of the build provide the files of the inspection subjects.
         """
-        self.related_items = validate(self.get_spec_root(), validator)
+        self.related_items = validate(
+            self.get_spec_root(), validator,
+            functools.partial(subject_directory, self.director))
         self.related_items_by_type = get_items_by_type_map(self.related_items)
 
     def get_related_items_by_type(self,

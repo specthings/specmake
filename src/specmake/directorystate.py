@@ -81,3 +81,50 @@ class RepositoryState(DirectoryState):
             os.path.relpath(self.directory, directory)
         ], directory)
         assert status == 0
+
+
+def reference_directory(director: PackageBuildDirector,
+                        reference: Item) -> str | None:
+    """
+    Return the directory of the directory state which provides the files of
+    the reference, or None if no directory state provides them.
+
+    A directory state provides the files of a reference through a link with
+    the reference directory role.
+
+    Raises:
+        ValueError: More than one directory state provides the files of the
+            reference.
+    """
+    states = [
+        director[item.uid]
+        for item in reference.children("reference-directory")
+    ]
+    if not states:
+        return None
+    if len(states) > 1:
+        uids = ", ".join(state.uid for state in states)
+        raise ValueError(f"{reference.uid}: the directory states {uids} "
+                         "provide the files of the reference")
+    state = states[0]
+    if not isinstance(state, DirectoryState):
+        raise ValueError(f"{reference.uid}: {state.uid} provides the files of "
+                         "the reference but is no directory state")
+    return state.directory
+
+
+def subject_directory(director: PackageBuildDirector,
+                      target: Item) -> str | None:
+    """
+    Return the directory of the target of an inspection subject link, or None
+    if the target has no directory.
+
+    The directory of a reference is the directory of the directory state which
+    provides its files.  The directory of a directory state is its own.
+    """
+    if target["type"] == "reference":
+        return reference_directory(director, target)
+    build_item = director[target.uid]
+    if isinstance(build_item, DirectoryState):
+        return build_item.directory
+    return None

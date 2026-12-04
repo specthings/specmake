@@ -8,7 +8,7 @@ links:
 - role: spec-refinement
   spec-key: scope
   spec-value: finding
-  uid: pkg-inspection-scope
+  uid: inspection-scope
 spec-description: null
 spec-example: null
 spec-info:
@@ -56,7 +56,8 @@ spec-info:
     description: |
       This set of attributes specifies the inspected findings of a static
       analyser with the same identifier, tool, rule, file, logical location
-      and message.  A finding without a logical location has no logical
+      and message.  The target of the inspection subject link shall be a
+      directory state with SARIF files.  A finding without a logical location has no logical
       location attribute.  The identity of a finding is its tool, rule, file,
       logical location and message, the text of its line, and the count of
       the preceding lines of the file with the same text.  The text of a line

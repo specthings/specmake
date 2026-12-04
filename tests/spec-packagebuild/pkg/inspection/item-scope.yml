@@ -4,7 +4,7 @@ copyrights:
 enabled-by: inspection
 date: '2026-11-24'
 links:
-- role: inspected
+- role: inspection-subject
   uid: ../../req/usage-constraints
   scopes:
   - scope: item
