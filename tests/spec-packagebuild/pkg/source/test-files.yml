@@ -10,6 +10,8 @@ links:
   name: component
   role: input
   uid: ../component
+- role: reference-directory
+  uid: /ref/test-files
 patterns: '**/*'
 pkg-type: workspace
 type: pkg

@@ -5,6 +5,14 @@ enabled-by: true
 links:
 - role: validation
   uid: ../req/perf
+- role: inspection-subject
+  uid: /ref/test-files
+  scopes:
+  - scope: file
+    anchor: line
+    file: dir/a.txt
+    ranges: null
+    hash: eilvq1Nks0zj4EdtVb8pG9QaoIXl7PKpaIPlk6oYNv7SL3JCr0jVSvGPVcjR3vE-yTFMkmZmoLpj92Y1AAkFZQ==
 method: by-inspection
 references: []
 text: |

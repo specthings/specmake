@@ -120,7 +120,7 @@ def _inspections(group: Item) -> dict[tuple[str, str], Item]:
         inspection = link.item
         if is_superseded(inspection) or inspection["verdict"] is None:
             continue
-        for inspected in inspection.links_to_parents("inspected"):
+        for inspected in inspection.links_to_parents("inspection-subject"):
             for scope in inspected["scopes"]:
                 if scope["scope"] == "finding":
                     inspections[(inspected.item.uid,

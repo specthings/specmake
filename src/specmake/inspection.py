@@ -24,19 +24,19 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-import base64
 from dataclasses import dataclass
 import enum
-import hashlib
 import logging
 import os
 import posixpath
 from typing import Any, Callable, Iterable, Iterator
 
-from specitems import (Item, Link, Person, TextContent, data_digest,
-                       get_citation_group_members, hash_file, list_terms)
+from specitems import (DirectoryOf, Item, Link, Person, Ranges, TextContent,
+                       data_digest, get_citation_group_members, list_terms,
+                       locate_scope, scope_name, scope_ranges)
+from specitems import item_digest as specitems_item_digest
 
-from .directorystate import DirectoryState
+from .directorystate import DirectoryState, subject_directory
 from .pkgitems import BuildItemMapper
 from .sarif import Finding, load
 
@@ -52,6 +52,8 @@ _GROUP_TYPE = "pkg/inspection-group"
 #: Maps an inspected artefact to its directory state, or to None if the
 #: artefact has no directory state.
 StateOf = Callable[[Item], DirectoryState | None]
+
+_ROLE = "inspection-subject"
 
 
 class State(enum.Enum):
@@ -120,57 +122,17 @@ class Result:
 
 def item_digest(item: Item) -> str:
     """ Return the digest of the item which an item scope covers. """
-    return data_digest({
-        key: value
-        for key, value in item.data.items()
-        if key not in ITEM_DIGEST_EXCLUDED_KEYS
-    })
-
-
-_Ranges = list[tuple[int, int]]
-
-
-def _ranges(scope: dict) -> _Ranges:
-    return [(int(begin), int(last)) for begin, last in scope["ranges"]]
-
-
-def _lines_digest(lines: list[bytes], ranges: _Ranges) -> str:
-    # This is the digest of specitems.hash_file_lines().
-    state = hashlib.sha512()
-    for begin, last in ranges:
-        state.update(b"\n".join(lines[begin - 1:last]))
-    return base64.urlsafe_b64encode(state.digest()).decode("ascii")
-
-
-def _find_ranges(lines: list[bytes], ranges: _Ranges,
-                 digest: str) -> _Ranges | None:
-    """
-    Return the ranges shifted by the nearest offset which matches the digest.
-    """
-    first = min(begin for begin, _ in ranges)
-    last = max(last for _, last in ranges)
-    offsets = sorted(range(1 - first, len(lines) - last + 1), key=abs)
-    for offset in offsets:
-        moved = [(begin + offset, end + offset) for begin, end in ranges]
-        if _lines_digest(lines, moved) == digest:
-            return moved
-    return None
+    return specitems_item_digest(item, ITEM_DIGEST_EXCLUDED_KEYS)
 
 
 def _scope_name(scope: dict) -> str:
-    kind = scope["scope"]
-    if kind == "file":
-        if scope["ranges"] is None:
-            return f"file {scope['file']}"
-        ranges = ",".join(f"{begin}:{last}" for begin, last in _ranges(scope))
-        return f"file {scope['file']} lines {ranges}"
-    if kind == "finding":
+    if scope["scope"] == "finding":
         location = scope.get("logical-location")
         where = scope["file"] if location is None else \
             f"{scope['file']} {location}"
         return f"finding {scope['identifier']} {scope['tool']} " \
             f"{scope['rule']} {where}: {scope['message']}"
-    return "item"
+    return scope_name(scope)
 
 
 def finding_label(identifier: str) -> str:
@@ -207,8 +169,10 @@ def _finding_name(finding: Finding) -> str:
 class _Context:
     """ Provides the content of the inspected artefacts. """
 
-    def __init__(self, state_of: StateOf, bases: list[str]) -> None:
+    def __init__(self, state_of: StateOf, directory_of: DirectoryOf,
+                 bases: list[str]) -> None:
         self._state_of = state_of
+        self._directory_of = directory_of
         self._bases = bases
         self._findings: dict[str, list[Finding]] = {}
 
@@ -216,10 +180,10 @@ class _Context:
         """
         Return the directory of the target, or None if it is not present.
         """
-        state = self._state_of(target)
-        if state is None or not os.path.isdir(state.directory):
+        directory = self._directory_of(target)
+        if directory is None or not os.path.isdir(directory):
             return None
-        return state.directory
+        return directory
 
     def findings(self, target: Item, user: Item) -> list[Finding]:
         """
@@ -240,7 +204,7 @@ class _Context:
         return self._findings[target.uid]
 
     def locate(self, scope: dict, target: Item,
-               user: Item) -> tuple[str | None, _Ranges | None]:
+               user: Item) -> tuple[str | None, Ranges | None]:
         """
         Return the digest of the inspected content, or None if it is absent,
         and the line ranges which the content covers in the file.
@@ -250,7 +214,7 @@ class _Context:
             return item_digest(target), None
         if kind == "finding":
             return self._finding_digest(scope, target, user), None
-        return self._file_digest(scope, target)
+        return locate_scope(scope, target, self.directory)
 
     def _finding_digest(self, scope: dict, target: Item,
                         user: Item) -> str | None:
@@ -267,28 +231,6 @@ class _Context:
             if _matches(scope, finding):
                 return data_digest({"finding": list(finding.key)})
         return None
-
-    def _file_digest(self, scope: dict,
-                     target: Item) -> tuple[str | None, _Ranges | None]:
-        directory = self.directory(target)
-        if directory is None:
-            return None, None
-        path = os.path.join(directory, scope["file"])
-        if not os.path.isfile(path):
-            return None, None
-        if scope["ranges"] is None:
-            return hash_file(path), None
-        with open(path, "rb") as src:
-            lines = src.read().splitlines()
-        ranges = _ranges(scope)
-        digest = _lines_digest(lines, ranges)
-        expected = scope["hash"]
-        if scope["anchor"] == "line" or expected in (None, digest):
-            return digest, ranges
-        moved = _find_ranges(lines, ranges, expected)
-        if moved is None:
-            return digest, ranges
-        return expected, moved
 
 
 def _check_superseded(item: Item, scope: dict, target: Item) -> Result | None:
@@ -324,7 +266,7 @@ def _check_scope(item: Item, scope: dict, target: Item,
         return Result(item.uid, State.STALE, name,
                       f"expected {expected} but got {actual}")
     detail = "the digest matches"
-    if ranges is not None and ranges != _ranges(scope):
+    if ranges is not None and ranges != scope_ranges(scope):
         moved = ",".join(f"{begin}:{last}" for begin, last in ranges)
         detail = f"{detail} at lines {moved}"
     return Result(item.uid, State.VALID, name, detail)
@@ -424,7 +366,7 @@ def _check_relation(item: Item) -> Iterator[Result]:
         for link in group.links_to_parents("inspection-covered-analysis")
     }
     if covered and not any(scope["scope"] == "finding"
-                           for link in item.links_to_parents("inspected")
+                           for link in item.links_to_parents(_ROLE)
                            if link.item.uid in covered
                            for scope in link["scopes"]):
         yield Result(
@@ -439,7 +381,7 @@ def _inspected_findings(group: Item) -> set[tuple[str, str]]:
         inspection = member.item
         if is_superseded(inspection):
             continue
-        for link in inspection.links_to_parents("inspected"):
+        for link in inspection.links_to_parents(_ROLE):
             for scope in link["scopes"]:
                 if scope["scope"] == "finding":
                     keys.add((link.item.uid, finding_identifier(scope)))
@@ -472,7 +414,7 @@ def _items_of_type(items: Iterable[Item], item_type: str) -> list[Item]:
                   key=lambda item: item.uid)
 
 
-def check(items: Iterable[Item], state_of: StateOf,
+def check(items: Iterable[Item], state_of: StateOf, directory_of: DirectoryOf,
           bases: list[str]) -> list[Result]:
     """
     Check every inspection and every inspection group of the items.
@@ -481,14 +423,14 @@ def check(items: Iterable[Item], state_of: StateOf,
     which it was baselined with, so the check skips it.
     """
     items = list(items)
-    context = _Context(state_of, bases)
+    context = _Context(state_of, directory_of, bases)
     results: list[Result] = []
     for item in _items_of_type(items, _INSPECTION_TYPE):
         if is_superseded(item):
             continue
         results.extend(_check_judgement(item))
         results.extend(_check_relation(item))
-        for link in item.links_to_parents("inspected"):
+        for link in item.links_to_parents(_ROLE):
             for scope in link["scopes"]:
                 results.append(
                     _check_superseded(item, scope, link.item)
@@ -502,7 +444,7 @@ def _scope_identity(scope: dict) -> dict:
     return {key: value for key, value in scope.items() if key != "hash"}
 
 
-def _current(scope: dict, digest: str | None, ranges: _Ranges | None) -> dict:
+def _current(scope: dict, digest: str | None, ranges: Ranges | None) -> dict:
     current: dict[str, Any] = {
         "scope": _scope_identity(scope),
         "digest": digest
@@ -513,24 +455,25 @@ def _current(scope: dict, digest: str | None, ranges: _Ranges | None) -> dict:
 
 
 def current_digests(items: Iterable[Item], state_of: StateOf,
+                    directory_of: DirectoryOf,
                     bases: list[str]) -> dict[str, list[dict]]:
     """
     Return the current digests of the scopes of every current inspection.
 
-    The value of an inspection lists its inspected links in the order of the
-    item.  Each link lists its scopes without their recorded digest, the
-    current digest of their content, and for line ranges the lines which the
-    content covers.  A link to a superseded inspection names the linked round
-    under "superseded".  If the linked round has exactly one current round,
-    then the link reports this round, otherwise the linked round.
+    The value of an inspection lists its inspection subject links in the order
+    of the item.  Each link lists its scopes without their recorded digest,
+    the current digest of their content, and for line ranges the lines which
+    the content covers.  A link to a superseded inspection names the linked
+    round under "superseded".  If the linked round has exactly one current
+    round, then the link reports this round, otherwise the linked round.
     """
-    context = _Context(state_of, bases)
+    context = _Context(state_of, directory_of, bases)
     digests: dict[str, list[dict]] = {}
     for item in _items_of_type(items, _INSPECTION_TYPE):
         if is_superseded(item):
             continue
         links = []
-        for link in item.links_to_parents("inspected"):
+        for link in item.links_to_parents(_ROLE):
             target = _current_target(link.item)
             reported: dict[str, Any] = {
                 "uid":
@@ -548,7 +491,7 @@ def current_digests(items: Iterable[Item], state_of: StateOf,
 
 
 def _inspected_links(data: dict) -> list[dict]:
-    return [link for link in data["links"] if link["role"] == "inspected"]
+    return [link for link in data["links"] if link["role"] == _ROLE]
 
 
 def _abs_uid(uid: str, abs_or_rel_uid: str) -> str:
@@ -570,7 +513,8 @@ def _report_links(data: dict, uid: str, report: dict) -> list[dict]:
                  [scope["scope"] for scope in link["scopes"]])
                 for link in links]
     if recorded != reported:
-        raise ValueError(f"the inspected links of {uid} changed since the "
+        raise ValueError(f"the inspection subject links of {uid} changed "
+                         "since the "
                          "build of the report")
     return links
 
@@ -647,13 +591,12 @@ def renew(data: dict, uid: str, report: dict) -> dict:
                 fresh["ranges"] = current["ranges"]
             scopes.append(fresh)
         links.append({
-            "role": "inspected",
+            "role": _ROLE,
             "uid": _renewed_uid(link, reported),
             "scopes": scopes
         })
     for link in data["links"]:
-        if link["role"] not in ("inspected", "inspection-supersedes",
-                                "inspector"):
+        if link["role"] not in (_ROLE, "inspection-supersedes", "inspector"):
             links.append(dict(link))
     return {
         "SPDX-License-Identifier": data["SPDX-License-Identifier"],
@@ -686,19 +629,22 @@ class InspectionCheck(DirectoryState):
             return build_item
         return None
 
+    def _directory_of(self, target: Item) -> str | None:
+        return subject_directory(self.director, target)
+
     def run(self) -> None:
         items = [item for item in self.item.cache.values() if item.enabled]
         bases = []
         for state in self.inputs("source"):
             assert isinstance(state, DirectoryState)
             bases.append(state.directory)
-        results = check(items, self._state_of, bases)
+        results = check(items, self._state_of, self._directory_of, bases)
         for result in results:
             if result.state.fails():
                 logging.warning("%s: %s", self.uid, result)
         report: dict[str, Any] = {
             "inspections":
-            current_digests(items, self._state_of, bases),
+            current_digests(items, self._state_of, self._directory_of, bases),
             "strict":
             self["strict"],
             "results": [{
@@ -821,7 +767,7 @@ def _add_inspection(content: TextContent, mapper: BuildItemMapper, item: Item,
         if judgement is not None:
             content.add_definition_item("Judgement", judgement["state"])
         findings: list[str] = []
-        for link in item.links_to_parents("inspected"):
+        for link in item.links_to_parents(_ROLE):
             for scope in link["scopes"]:
                 name = _scope_name(scope)
                 state = states[(item.uid, name)]["state"]

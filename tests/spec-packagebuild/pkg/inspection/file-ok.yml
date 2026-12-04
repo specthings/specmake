@@ -4,7 +4,7 @@ copyrights:
 enabled-by: inspection
 date: '2026-11-24'
 links:
-- role: inspected
+- role: inspection-subject
   uid: ../source/test-files
   scopes:
   - scope: file
@@ -12,7 +12,7 @@ links:
     file: dir/a.txt
     ranges: null
     hash: eilvq1Nks0zj4EdtVb8pG9QaoIXl7PKpaIPlk6oYNv7SL3JCr0jVSvGPVcjR3vE-yTFMkmZmoLpj92Y1AAkFZQ==
-- role: inspected
+- role: inspection-subject
   uid: ../source/test-files
   scopes:
   - scope: file

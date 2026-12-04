@@ -1,0 +1,31 @@
+SPDX-License-Identifier: CC-BY-SA-4.0 OR BSD-2-Clause
+copyrights:
+- Copyright (C) 2026 embedded brains GmbH & Co. KG
+enabled-by: inspection
+date: '2026-12-04'
+links:
+- role: inspection-subject
+  uid: /ref/test-files
+  scopes:
+  - scope: file
+    anchor: line
+    file: dir/a.txt
+    ranges: null
+    hash: eilvq1Nks0zj4EdtVb8pG9QaoIXl7PKpaIPlk6oYNv7SL3JCr0jVSvGPVcjR3vE-yTFMkmZmoLpj92Y1AAkFZQ==
+- role: inspection-subject
+  uid: /ref/misc
+  scopes:
+  - scope: file
+    anchor: line
+    file: dir/e.txt
+    ranges: null
+    hash: null
+- role: inspector
+  uid: /person/p0001
+- role: inspection-method
+  uid: ../citation-group/review
+pkg-type: inspection
+rationale: null
+subject: Inspection of the artefact.
+type: pkg
+verdict: compliant

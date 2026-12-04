@@ -4,11 +4,11 @@ copyrights:
 enabled-by: inspection
 date: '2026-11-24'
 links:
-- role: inspected
+- role: inspection-subject
   uid: old-round
   scopes:
   - scope: item
-    hash: 2RwwN90MmLw-25TDw78qFgOINtixkiy0-gjqsRc6ILc=
+    hash: dq0DpBnK4dxWNs14BmOkGrFDy3v46eVj11y_CpObIkc=
 - role: inspector
   uid: /person/p0001
 - role: inspection-method
