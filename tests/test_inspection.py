@@ -38,6 +38,8 @@ from specmake.directorystate import reference_directory
 from specmake.inspection import (State, _add_inspected_findings, _finding_term,
                                  baseline, item_digest, renew)
 
+from specware import inspection_problems
+
 import specmake.inspection
 import specmake.packagemanual
 
@@ -332,6 +334,27 @@ def test_reference_directory(caplog, tmpdir):
                        "/pkg/source/test-files, /pkg/source/a provide the "
                        "files of the reference$"):
         reference_directory(director, reference)
+
+
+def test_inspection_subject_item_scope(caplog, tmpdir):
+    package = create_package(caplog, Path(tmpdir), Path("spec-packagebuild"),
+                             ["test-plan"])
+    director = package.director
+    item_cache = director.item_cache
+    reference = item_cache["/ref/misc"]
+    assert "workspace-hash" in reference.data
+    validation = item_cache["/rtems/val/by-inspection"]
+    create_unique_link(
+        validation, reference, {
+            "role": "inspection-subject",
+            "scopes": [{
+                "hash": item_digest(reference),
+                "scope": "item"
+            }],
+            "uid": reference.uid
+        })
+    director["/pkg/steps/rtems-item-cache"].validate_using_test_results()
+    assert inspection_problems(validation) == []
 
 
 def test_inspection_finding_identity(caplog, tmpdir):

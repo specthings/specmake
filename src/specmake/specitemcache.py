@@ -34,6 +34,7 @@ from specware import (get_items_by_type_map, get_item_types_by_prefix,
                       get_requirement_items, validate)
 
 from .directorystate import subject_directory
+from .inspection import ITEM_DIGEST_EXCLUDED_KEYS
 from .pkgitems import BuildItem, PackageBuildDirector
 
 
@@ -59,7 +60,8 @@ class SpecItemCacheBase(BuildItem):
         """
         self.related_items = validate(
             self.get_spec_root(), validator,
-            functools.partial(subject_directory, self.director))
+            functools.partial(subject_directory, self.director),
+            ITEM_DIGEST_EXCLUDED_KEYS)
         self.related_items_by_type = get_items_by_type_map(self.related_items)
 
     def get_related_items_by_type(self,
