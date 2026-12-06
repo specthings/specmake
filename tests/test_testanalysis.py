@@ -32,12 +32,14 @@ from specitems import EmptyItem
 from specmake import augment_report
 
 from specmake.testaggregator import (TestAggregator, _judge,
+                                     _not_run_justifications,
                                      _update_measurement_status)
 from specmake.testanalysis import (ELF_NOTE, ConfigRef, Expectation,
                                    LimitCheck, TestAnalysis, TestCheck,
                                    check_runtime_limits, expect,
-                                   get_count_errors, get_outcome_errors,
-                                   get_test_state, _Analyser)
+                                   get_count_errors, get_not_run_justification,
+                                   get_outcome_errors, get_test_state,
+                                   _Analyser)
 
 from .util import create_package
 
@@ -92,6 +94,9 @@ def test_expect():
         Expectation(True, "The test program reports the EXPECTED_FAIL state.")
     assert expect("unexpected-step-count", None,
                   "EXPECTED_PASS") == Expectation(False, "")
+    # The reason of a skip accepts each error.
+    assert expect("no-begin-of-test-message", accepts, "",
+                  "No device.") == Expectation(True, "No device.")
 
 
 def test_outcome_errors():
@@ -121,6 +126,165 @@ def test_judge():
     assert _judge(["unexpected-step-count"], None, "") == "F"
     assert _judge(["unexpected-bsp", "unexpected-step-count"],
                   _verification(["unexpected-bsp"]), "EXPECTED_FAIL") == "F"
+    assert _judge(["no-begin-of-test-message"], None, "", "No device.") == "X"
+
+
+def test_not_run_justifications():
+    assert _not_run_justifications({}) == {}
+    assert _not_run_justifications({
+        "do-not-run": [{
+            "executables": ["a.exe", "b.exe"],
+            "justification": None
+        }, {
+            "executables": ["b.exe"],
+            "justification": "No device."
+        }, {
+            "executables": ["b.exe"],
+            "justification": "No peer."
+        }]
+    }) == {
+        "b.exe": "No device."
+    }
+    assert get_not_run_justification({}) == ""
+    assert get_not_run_justification(
+        {"do-not-run-justification": "No device."}) == "No device."
+
+
+def test_add_not_run_reports():
+    reports = [{
+        "executable": "/x/a.exe",
+        "do-not-run": True
+    }, {
+        "executable": "/x/b.exe",
+        "do-not-run": True
+    }, {
+        "executable": "/x/c.exe"
+    }]
+    test_log = SimpleNamespace(file="log.json",
+                               item={},
+                               substitute=lambda data: data,
+                               json_load=lambda: {
+                                   "do-not-run": [{
+                                       "executables": ["a.exe"],
+                                       "justification": "No device."
+                                   }, {
+                                       "executables": ["b.exe"],
+                                       "justification": None
+                                   }],
+                                   "reports":
+                                   reports
+                               })
+    judged = []
+    aggregator = SimpleNamespace(
+        uid="/agg",
+        _make_report_file=lambda config_data, name: name,
+        _judge_test_program=lambda target_data, uid, report: judged.append(uid
+                                                                           ))
+    config_data = {
+        "other-programs": {},
+        "retried-programs": [],
+        "target": {
+            "not-run-justifications": {}
+        },
+        "test-programs": {}
+    }
+    spec = SimpleNamespace(
+        name_to_item={
+            "file/a.exe": SimpleNamespace(uid="/a"),
+            "file/b.exe": SimpleNamespace(uid="/b")
+        })
+    TestAggregator._add_test_reports(aggregator, spec, test_log, config_data)
+    assert reports[0]["do-not-run-justification"] == "No device."
+    assert "do-not-run-justification" not in reports[1]
+    assert "do-not-run-justification" not in reports[2]
+    assert config_data["target"]["not-run-justifications"] == {
+        "a.exe": "No device."
+    }
+    assert judged == ["/a", "/b"]
+    assert sorted(config_data["other-programs"]) == ["c.exe"]
+
+
+def _validation(uid, test_target="", requests=(), results=None):
+    view = {} if results is None else {"test-results": results}
+    return SimpleNamespace(uid=uid,
+                           view=view,
+                           get=lambda key, default=None:
+                           {"test-target": test_target}.get(key, default),
+                           parents=lambda role: list(requests))
+
+
+class _BuildItem(dict):
+
+    def __init__(self, data, dependencies=()):
+        super().__init__(data)
+        self._dependencies = list(dependencies)
+
+    def parents(self, role):
+        assert role == "build-dependency"
+        return self._dependencies
+
+
+def test_analyse_not_run_programs():
+    analyser = _analyser(set())
+    report = {
+        "info": {},
+        "report-file": "/r/a",
+        "do-not-run-justification": "No device."
+    }
+    analyser.config_data = {
+        "config-key": "k",
+        "build-label": "L",
+        "test-programs": {
+            "/a": report
+        },
+        "other-programs": {}
+    }
+    analyser.verifications = {}
+    analyser.analyse_test_programs()
+    assert analyser.justification == ""
+    assert _failures(analyser) == []
+    expected = analyser.analysis.expected_failures["/t"]
+    assert list(expected) == [("/a", "No device.")]
+    assert analyser.analysis.program_counts["/t"]["expected-failures"] == 1
+
+    measured = _validation("/val/perf", "tc-perf.c")
+    validations = [
+        _validation("/req/skipped", "tc-a.c"),
+        _validation("/req/perf", requests=[measured]),
+        _validation("/req/ran", "tc-c.c", results={"/t": []}),
+        _validation("/req/dependency", "tc-d.c"),
+        _validation("/req/plain", "tc-b.c"),
+        _validation("/req/none")
+    ]
+    analyser.aggregator.spec = SimpleNamespace(
+        related_validations_by_test=validations,
+        item_cache=SimpleNamespace(
+            items_by_type={
+                "build/test-program": [
+                    _BuildItem({
+                        "target": "tests/a.exe",
+                        "source": ["tc-a.c", "tc-perf.c"]
+                    }),
+                    _BuildItem({
+                        "target": "tests/b.exe",
+                        "source": ["tc-b.c"]
+                    }),
+                    _BuildItem({
+                        "target": "tests/d.exe",
+                        "source": []
+                    }, [_BuildItem({"source": ["tc-d.c"]})])
+                ]
+            }))
+    analyser.not_run = {"a.exe": "No device.", "d.exe": "No bus."}
+    analyser.check_validations_by_test()
+    assert ("/req/skipped", "No device.") in expected
+    assert ("/req/perf", "No device.") in expected
+    # The objects item of a build dependency builds the test file.
+    assert ("/req/dependency", "No bus.") in expected
+    failures = analyser.analysis.unexpected_failures["/t"]
+    assert sorted(uid for uid, _ in failures) == ["/req/none", "/req/plain"]
+    # The map of the sources is gathered once.
+    assert analyser.programs_by_source() is analyser.programs_by_source()
 
 
 def test_update_measurement_status():
