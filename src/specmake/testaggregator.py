@@ -47,7 +47,8 @@ from .rtems import RTEMSItemCache
 from .sphinxbuilder import spacify
 from .testanalysis import (IssueSubject, TestAnalysis, analyse,
                            check_runtime_limits, expect, get_count_errors,
-                           get_outcome_errors, get_test_state)
+                           get_not_run_justification, get_outcome_errors,
+                           get_test_state)
 
 _Configs = dict[BuildItem, dict[str, list[DirectoryState]]]
 _Results = dict[BuildItem, _Configs]
@@ -76,12 +77,49 @@ def _set_limits_and_target_hash(target_data: dict, target: Item) -> None:
     target_data["target-hash"] = to_collection(target["target-hash"])
 
 
-def _judge(errors: list[str], verification: Item | None, state: str) -> str:
+def _judge(errors: list[str],
+           verification: Item | None,
+           state: str,
+           justification: str = "") -> str:
     if not errors:
         return "P"
-    if all(expect(error, verification, state).expected for error in errors):
+    if all(
+            expect(error, verification, state, justification).expected
+            for error in errors):
         return "X"
     return "F"
+
+
+def _not_run_justifications(test_log_data: _Data) -> dict[str, str]:
+    """
+    Get the reason why the test runner did not run each test executable.
+
+    A group of a plain name states no reason.  An executable of such a group
+    gets the reason of another group which names it.
+    """
+    justifications: dict[str, str] = {}
+    for group in test_log_data.get("do-not-run", []):
+        justification = group.get("justification", None)
+        if not justification:
+            continue
+        for name in group["executables"]:
+            justifications.setdefault(name, justification)
+    return justifications
+
+
+def _add_not_run_justification(report: _Data, justifications: dict[str, str],
+                               not_run: dict[str, str]) -> None:
+    """
+    Add the reason why the test runner skipped the program to its report and
+    to the reasons of the target.
+    """
+    if not report.get("do-not-run", False):
+        return
+    executable = os.path.basename(report["executable"])
+    justification = justifications.get(executable, "")
+    if justification:
+        report["do-not-run-justification"] = justification
+        not_run[executable] = justification
 
 
 def _test_status(target_data: dict, target: Item, status: str) -> str:
@@ -731,6 +769,7 @@ class TestAggregator(BuildItem):
                                                may_be_covered)
             target_data = {
                 "configs": [],
+                "not-run-justifications": {},
                 "key": target_key,
                 "label": label,
                 "link": self._make_report_link(label),
@@ -800,7 +839,8 @@ class TestAggregator(BuildItem):
             _judge(
                 get_outcome_errors(report),
                 self._get_verification(target_data["test-error-verifications"],
-                                       uid), get_test_state(report)))
+                                       uid), get_test_state(report),
+                get_not_run_justification(report)))
 
     def _get_verification(self, verifications: dict[str, str],
                           uid: str) -> Item | None:
@@ -850,9 +890,12 @@ class TestAggregator(BuildItem):
                 "test-runner-description"] == description
         else:
             target_data["test-runner-description"] = description
+        justifications = _not_run_justifications(test_log_data)
         for report in test_log_data["reports"]:
             if expected_elf_notes:
                 report["expected-elf-notes"] = expected_elf_notes
+            _add_not_run_justification(report, justifications,
+                                       target_data["not-run-justifications"])
             _add_retried_program(config_data, report)
             try:
                 test_suite = report["test-suite"]

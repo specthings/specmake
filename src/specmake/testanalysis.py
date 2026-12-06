@@ -351,14 +351,38 @@ class Expectation(NamedTuple):
     text: str
 
 
-def expect(error: str, verification: Item | None, state: str) -> Expectation:
+def _gather_build_sources(item: Item) -> list[str]:
+    sources: list[str] = []
+    for parent in item.parents("build-dependency"):
+        sources.extend(_gather_build_sources(parent))
+    sources.extend(item.get("source", []))
+    return sources
+
+
+def get_not_run_justification(report: dict) -> str:
+    """
+    Get the reason why the test runner did not run the test program.
+
+    A program which ran, or which the test runner skipped without a reason,
+    has an empty reason.
+    """
+    return report.get("do-not-run-justification", "")
+
+
+def expect(error: str,
+           verification: Item | None,
+           state: str,
+           justification: str = "") -> Expectation:
     """
     Tell whether the test error is expected.
 
-    A verification of the item decides through its acceptable test errors.
-    Without a verification, a tolerated state of the test program makes the
-    error expected.
+    The test runner skips a program for a reason, so each error of a skipped
+    program is expected.  Otherwise, a verification of the item decides
+    through its acceptable test errors.  Without a verification, a tolerated
+    state of the test program makes the error expected.
     """
+    if justification:
+        return Expectation(True, justification)
     if verification is not None:
         if error in verification["acceptable-test-errors"]:
             return Expectation(True, verification["text"])
@@ -448,6 +472,9 @@ class _Analyser:
         self.item_uid = ""
         self.anchor = ""
         self.state = ""
+        self.justification = ""
+        self.not_run: dict[str, str] = {}
+        self._programs_by_source: dict[str, set[str]] | None = None
 
     def get_verification(self, uid: str) -> Item | None:
         """ Get the verification of the item with the UID. """
@@ -459,7 +486,7 @@ class _Analyser:
     def add_error(self, error: str) -> None:
         """ Add the test error to the failures of the current item. """
         expectation = expect(error, self.get_verification(self.item_uid),
-                             self.state)
+                             self.state, self.justification)
         if expectation.expected:
             failures = self.analysis.expected_failures
         else:
@@ -686,15 +713,55 @@ class _Analyser:
         """ Analyse the test programs and the other programs. """
         for uid, report in sorted(self.config_data["test-programs"].items()):
             self.state = get_test_state(report)
+            self.justification = get_not_run_justification(report)
             with self.program_scope([uid]):
                 self.item_uid = uid
                 self.anchor = os.path.basename(report["report-file"])
                 self.check_test_info(report)
         # The package judges no program without a specification item.
         self.state = ""
+        self.justification = ""
         for _ in self.config_data["other-programs"]:
             with self.program_scope([]):
                 pass
+
+    def programs_by_source(self) -> dict[str, set[str]]:
+        """
+        Get the names of the test programs which build each source.
+
+        A test program builds its own sources and the sources of its build
+        dependencies.
+        """
+        if self._programs_by_source is None:
+            by_source: dict[str, set[str]] = {}
+            for program in self.aggregator.spec.item_cache.items_by_type.get(
+                    "build/test-program", []):
+                name = os.path.basename(program["target"])
+                for source in _gather_build_sources(program):
+                    by_source.setdefault(source, set()).add(name)
+            self._programs_by_source = by_source
+        return self._programs_by_source
+
+    def not_run_justification(self, item: Item) -> str:
+        """
+        Get the reason why the target ran no test of the validation.
+
+        The test of a validation is in its test target file, or in the file
+        of the runtime measurement test which it requests.  The reason is the
+        one of the first skipped program which builds such a file.
+        """
+        files = [item.get("test-target", "")]
+        files.extend(
+            parent.get("test-target", "")
+            for parent in item.parents("runtime-measurement-request"))
+        programs = self.programs_by_source()
+        for name in sorted(
+                set(name for file in files
+                    for name in programs.get(file, set()))):
+            justification = self.not_run.get(name, "")
+            if justification:
+                return justification
+        return ""
 
     def check_validations_by_test(self) -> None:
         """
@@ -704,7 +771,8 @@ class _Analyser:
             if self.target_uid in item.view.get("test-results", {}):
                 continue
             expectation = expect("no-test-results",
-                                 self.get_verification(item.uid), "")
+                                 self.get_verification(item.uid), "",
+                                 self.not_run_justification(item))
             if expectation.expected:
                 failures = self.analysis.expected_failures
                 text = expectation.text
@@ -720,6 +788,7 @@ class _Analyser:
             self.target_uid = target_uid
             self.target_hashes = list(target_data["target-hash"])
             self.verifications = target_data["test-error-verifications"]
+            self.not_run = target_data["not-run-justifications"]
             for config_data in target_data["configs"]:
                 self.config_data = config_data
                 self.analyse_test_suites()
