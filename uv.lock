@@ -2510,7 +2510,7 @@ wheels = [
 
 [[package]]
 name = "specmake"
-version = "1.10.23.dev1"
+version = "1.10.23"
 source = { editable = "." }
 dependencies = [
     { name = "gcovr" },
