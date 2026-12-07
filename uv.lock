@@ -2547,7 +2547,7 @@ dev = [
     { name = "reuse", extra = ["charset-normalizer"] },
     { name = "sphinx-autodoc-napoleon-typehints" },
     { name = "sphinx-autodoc-typehints", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "sphinx-autodoc-typehints", version = "3.17.8", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "sphinx-autodoc-typehints", version = "3.17.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "sphinx-rtd-theme" },
     { name = "types-pyyaml" },
     { name = "yapf" },
@@ -2559,7 +2559,7 @@ requires-dist = [
     { name = "git-filter-repo", specifier = ">=2.47.0" },
     { name = "matplotlib", specifier = ">=3.10.1" },
     { name = "spectestrunner", specifier = ">=0.9.8" },
-    { name = "specware", specifier = ">=1.3.56" },
+    { name = "specware", specifier = ">=1.3.57" },
     { name = "sphinx", specifier = ">=8.2.3" },
     { name = "sphinx-better-subsection", specifier = ">=0.2" },
     { name = "sphinx-rtd-theme", specifier = ">=3.0.2" },
@@ -2609,14 +2609,14 @@ wheels = [
 
 [[package]]
 name = "specware"
-version = "1.3.56"
+version = "1.3.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "specitems" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/35/bb/8742c9625576ae7d7dd24840220230db27b5400504ff44b7cc4b82100cc7/specware-1.3.56.tar.gz", hash = "sha256:58a973868b88ef3d572058deb9a6474e7a553888650c35e088e020af3e73044f", size = 124895, upload-time = "2026-12-05T05:45:46.698Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/35/33/05339d15a70e9bc9ed78324a8e46277eed35133083ea1d73cd7c52536e4b/specware-1.3.57.tar.gz", hash = "sha256:4fe2f545d8faa251457fc14f94ead807de23f549144e708062b52b2c72794f1e", size = 125827, upload-time = "2026-12-07T08:35:18.312Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fa/96/1e879d1977b04dbe6045464add6551a95ca6ce8f0f411adf661117b0cfb8/specware-1.3.56-py3-none-any.whl", hash = "sha256:fbaba9f3a5bf84eda7993a6f5a8657c8ea0265cd065606c2dbf85c8edd930185", size = 143038, upload-time = "2026-12-05T05:45:45.63Z" },
+    { url = "https://files.pythonhosted.org/packages/64/ef/0783d0b2aa33fa3a2c875c462c5c14ab7693c60edec597157dce34dc571e/specware-1.3.57-py3-none-any.whl", hash = "sha256:ba9035e1dfdc2845cdba415a139fe9a730fc54ae1c169e13bbd0f92070bbc2f3", size = 143932, upload-time = "2026-12-07T08:35:17.128Z" },
 ]
 
 [[package]]
@@ -2746,7 +2746,7 @@ wheels = [
 
 [[package]]
 name = "sphinx-autodoc-typehints"
-version = "3.17.8"
+version = "3.17.9"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -2760,9 +2760,9 @@ dependencies = [
     { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "typing-extensions", marker = "python_full_version >= '3.12' and python_full_version < '3.15'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b9/82/b621245549893878c54cf2e27369faba20bef65f19b5fca09867d77d4d74/sphinx_autodoc_typehints-3.17.8.tar.gz", hash = "sha256:7517f5983d75337a270e76d47bd9b65b55549af5a616895c42d31cd1d348aada", size = 527363, upload-time = "2026-12-04T17:29:42.95Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/01/3e/0b36fad7b52a60f617d51bc8078e29d5556b33c4c8a4a0d87fb9eb15c593/sphinx_autodoc_typehints-3.17.9.tar.gz", hash = "sha256:4ae2b555c6393b8893ef15e0f133dceabe1878e08343ee938b13dd22075af7cb", size = 528634, upload-time = "2026-12-06T18:48:06.366Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/fa/8ab6f2525f0c080024c441430dc84c1bf262550875252e86846f60a871a6/sphinx_autodoc_typehints-3.17.8-py3-none-any.whl", hash = "sha256:1635ef9e9c0363d99bdc7acaac43dfaae1d7dc5b1f93b4ee978f0545e19de121", size = 204049, upload-time = "2026-12-04T17:29:41.24Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/ad/7db1d64acefd65bb859e831d5a4516acdf9b8f8eb0d6b39cec4badf9f4ee/sphinx_autodoc_typehints-3.17.9-py3-none-any.whl", hash = "sha256:add1bd466f761b94e810e0ea589eecf5599bde0f3e31c54b42f178f16a44ca3a", size = 204543, upload-time = "2026-12-06T18:48:05.009Z" },
 ]
 
 [[package]]
@@ -2911,11 +2911,11 @@ wheels = [
 
 [[package]]
 name = "types-pyyaml"
-version = "6.0.12.20261122"
+version = "6.0.12.20261206"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/3d/fe/e4d32b089d06f3b5d2f3f1909b1cb450ce2e18ea6e2c1863d2b29ad0090e/types_pyyaml-6.0.12.20261122.tar.gz", hash = "sha256:7fa577c893a1db255cbb02320884ffcb97b7a219fe515bec6c5f15d5d3af41ed", size = 19093, upload-time = "2026-11-22T08:57:28.481Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/31/dd/e2571f7849bb0c7f9ce9f0808cce71474d88a270d9144096acb060102c11/types_pyyaml-6.0.12.20261206.tar.gz", hash = "sha256:1acf26554738b7149f32e6ee4337cbee0ac2223d385f8369fdfb0c2c6b70a44e", size = 19114, upload-time = "2026-12-06T09:35:27.316Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/71/8dc5553ca25c3a4799ce789f8300d2c3933d427585222c431c77450ed60d/types_pyyaml-6.0.12.20261122-py3-none-any.whl", hash = "sha256:689fbbe883b60471166dede9dba6ac0dbdbcf0ea98062d7ec195430f5bbdb009", size = 21356, upload-time = "2026-11-22T08:57:27.509Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/99/a59d343930592abb2e520c22d5c4538e71f62772cfe0f94b8d9061ffed9d/types_pyyaml-6.0.12.20261206-py3-none-any.whl", hash = "sha256:ff9edf01ca2e513a10bfee745e6be045dc4e835491ecb4b2c55b583bfc6675a6", size = 21375, upload-time = "2026-12-06T09:35:26.401Z" },
 ]
 
 [[package]]
