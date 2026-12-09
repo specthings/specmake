@@ -39,10 +39,10 @@ from specitems import CommonMarkContent, ItemGetValueContext
 
 import specmake
 from specmake import PackageComponent
-from specmake.packagemanual import (_FailedSubstitution, _Verdicts,
-                                    _make_verdicts)
+from specmake.packagemanual import (_Aggregations, _FailedSubstitution,
+                                    _Inspections, _Verdicts, _make_verdicts)
 from specmake.testaggregator import (CoverageGap, CoverageScope,
-                                     NotValidatedItem)
+                                     NotValidatedItem, RetriedProgram)
 from specmake.testanalysis import NO_TEST_RESULTS, TestAnalysis
 
 from .util import create_package
@@ -1096,25 +1096,13 @@ Support the package build.
     with open(package_summary.file, "r", encoding="utf-8") as src:
         assert src.read() == """<a id="PackageSummarySparcGr712rcSmp4"></a>
 
-# Package summary - sparc/gr712rc/smp/4
+# ❌ Package summary - sparc/gr712rc/smp/4
 
-<a id="PackageSummarySparcGr712rcSmp4Failed"></a>
-
-## ❌ Failed
-
-- 13 items with unexpected test failures
-
-- 1 target with coverage issues
-
-- 69 items are not validated
-
-- 1 item text fails the substitution
-
-<a id="PackageSummarySparcGr712rcSmp4Warnings"></a>
-
-## ⚠️ Warnings
-
-- 1 test program has failed attempts
+ | Area          | Status | Result                                                                                                                         |
+ | ------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+ | Tests         | ❌      | 15 test programs, 3 passed, 12 unexpected failures, 13 items with unexpected test failures, 1 test program has failed attempts |
+ | Coverage      | ❌      | 1 of 4 scopes meet their limits, 23 unjustified gaps, 2 stale gap items, 1 target with coverage issues                         |
+ | Specification | ❌      | 69 items are not validated, 1 item text fails the substitution                                                                 |
 
 <a id="PackageSummarySparcGr712rcSmp4TestOverview"></a>
 
@@ -1130,22 +1118,89 @@ The table counts the test programs.
 
 ## Unexpected failures
 
- | Component           | Target          | Item                                      | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
- | ------------------- | --------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/test-program                       | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The test output contains no begin of test message. The test output contains no end of test message. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/smptests/smplock01      | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/smptests/smpopenmp01    | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/sptests/sptimecounter02 | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/tmtests/tmcontext01     | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/tmtests/tmfine01        | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The test runner reported an error. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/tmtests/tmtimer01       | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /rtems/target-a                           | Coverage limits met only with an excluded test, and no target gives complete evidence. Excluded tests which no other target ran. Excluded tests without a reason. Insufficient file-specific branch coverage. Insufficient file-specific function coverage. Insufficient file-specific line coverage. Insufficient overall branch coverage. Insufficient overall function coverage. Insufficient overall line coverage. No branch information in coverage data. No function information in coverage data. No general function information in coverage data. No line information in coverage data. Out of date branch coverage gap justifications. Out of date line coverage gap justifications. Unrelated code coverage justifications. Unused code coverage justifications. |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /rtems/val/test-case-fail                 | The failed test steps count value is not zero. The test duration has not the expected value. The test step count value is not positive.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /rtems/val/test-case-xfail                | The test duration has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/performance-no-clock-0        | A maximum runtime value is greater than expected. A median runtime value is not in the expected interval. A minimum runtime value is less than expected. The RTEMS Git commit has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                         |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/test-suite-fail               | At least one build configuration option has not the expected value or the build configuration information is not present. The BSP has not the expected name. The RTEMS Git commit has not the expected value. The RTEMS_SMP build configuration option has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The failed test steps count value is not zero. The test output contains no end of test message. The test step count value is not positive. The tools version has not the expected value.                                                                                                                                                                                                     |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/test-suite-pass               | The BSP has not the expected name. The RTEMS Git commit has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The target hash has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
- | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/test-suite-xfail              | The BSP has not the expected name. The RTEMS Git commit has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The failed test steps count value is not zero. The test output contains no end of test message. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+ | Component           | Target          | Item                                      | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+ | ------------------- | --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/test-program                       | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The test output contains no begin of test message. The test output contains no end of test message. The tools version has not the expected value.                                                                                                                                                                                                                                             |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/smptests/smplock01      | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                 |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/smptests/smpopenmp01    | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                 |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/sptests/sptimecounter02 | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                 |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/tmtests/tmcontext01     | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                 |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/tmtests/tmfine01        | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The test runner reported an error. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                              |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /build/testsuites/tmtests/tmtimer01       | At least one build configuration option has not the expected value or the build configuration information is not present. The RTEMS Git commit has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                                                                                 |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /rtems/val/test-case-fail                 | The failed test steps count value is not zero. The test duration has not the expected value. The test step count value is not positive.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /rtems/val/test-case-xfail                | The test duration has not the expected value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/performance-no-clock-0        | A maximum runtime value is greater than expected. A median runtime value is not in the expected interval. A minimum runtime value is less than expected. The RTEMS Git commit has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                     |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/test-suite-fail               | At least one build configuration option has not the expected value or the build configuration information is not present. The BSP has not the expected name. The RTEMS Git commit has not the expected value. The RTEMS_SMP build configuration option has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The failed test steps count value is not zero. The test output contains no end of test message. The test step count value is not positive. The tools version has not the expected value. |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/test-suite-pass               | The BSP has not the expected name. The RTEMS Git commit has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The target hash has not the expected value. The tools version has not the expected value.                                                                                                                                                                                                                                                                                               |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | /testsuites/test-suite-xfail              | The BSP has not the expected name. The RTEMS Git commit has not the expected value. The build label has not the expected value. The compiler version has not the expected value. The failed test steps count value is not zero. The test output contains no end of test message. The tools version has not the expected value.                                                                                                                                                                                                                                           |
+
+<a id="PackageSummarySparcGr712rcSmp4RetriedTestPrograms"></a>
+
+## Retried test programs
+
+The table lists the test programs which the test runner ran again after a failed attempt.
+
+ | Component           | Target        | Configuration    | Program      | Failed attempts |
+ | ------------------- | ------------- | ---------------- | ------------ | --------------- |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | tmfine01.exe | 1               |
+
+<a id="PackageSummarySparcGr712rcSmp4CoverageIssues"></a>
+
+## Coverage issues
+
+ | Component           | Target          | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+ | ------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+ | sparc/gr712rc/smp/4 | /rtems/target-a | Coverage limits met only with an excluded test, and no target gives complete evidence. Excluded tests which no other target ran. Excluded tests without a reason. Insufficient file-specific branch coverage. Insufficient file-specific function coverage. Insufficient file-specific line coverage. Insufficient overall branch coverage. Insufficient overall function coverage. Insufficient overall line coverage. No branch information in coverage data. No function information in coverage data. No general function information in coverage data. No line information in coverage data. Out of date branch coverage gap justifications. Out of date line coverage gap justifications. Unrelated code coverage justifications. Unused code coverage justifications. |
+
+<a id="PackageSummarySparcGr712rcSmp4Coverage"></a>
+
+## Coverage
+
+ | Component           | Target        | Configuration    | Scope   | Functions           | Status  | Lines                    | Status  | Branches             | Status  |
+ | ------------------- | ------------- | ---------------- | ------- | ------------------- | ------- | ------------------------ | ------- | -------------------- | ------- |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | 0/0 (N/A) [13+2/16] | **NOK** | 5+1/6 (100%) [114+3/119] | OK      | 2/2 (100%) [12+4/18] | OK      |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Empty   | N/A                 | **NOK** | N/A                      | **NOK** | N/A                  | **NOK** |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Good    | 1/1 (100%)          | OK      | 18/18 (100%)             | OK      | 4/4 (100%)           | OK      |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | 0/1 (0.0%) [1/1]    | **NOK** | 3/18 (16.6%) [0/2]       | **NOK** | 2/4 (50.0%)          | **NOK** |
+
+<a id="PackageSummarySparcGr712rcSmp4UnjustifiedGaps"></a>
+
+## Unjustified gaps
+
+ | Component           | Target        | Configuration    | Scope   | File                              | Spot                                              |
+ | ------------------- | ------------- | ---------------- | ------- | --------------------------------- | ------------------------------------------------- |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | cpukit/score/src/threadqenqueue.c | branch 380/0                                      |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | cpukit/score/src/threadqenqueue.c | line 831                                          |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | cpukit/score/src/threadqenqueue.c | function _Thread_queue_Enqueue_do_nothing_extra() |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | bsps/include/bsp/fatal.h          | line 218                                          |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | bsps/include/bsp/fatal.h          | line 220                                          |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 46                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 53                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 54                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 55                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 56                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 57                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 61                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 63                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | branch 63/0                                       |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | branch 63/1                                       |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 64                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 65                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 66                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 68                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 71                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 72                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 73                                           |
+ | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | function _Chain_Initialize()                      |
+
+<a id="PackageSummarySparcGr712rcSmp4StaleGapItems"></a>
+
+## Stale gap items
+
+ | Item                                | Component           | Target        | Configuration    | Scope | File                              | Spot         |
+ | ----------------------------------- | ------------------- | ------------- | ---------------- | ----- | --------------------------------- | ------------ |
+ | /verification/code-coverage-gap/gap | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope | cpukit/score/src/threadqenqueue.c | branch 375/0 |
+ | /verification/code-coverage-gap/gap | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope | cpukit/score/src/threadqenqueue.c | line 399     |
 
 <a id="PackageSummarySparcGr712rcSmp4NotValidatedItems"></a>
 
@@ -1235,65 +1290,7 @@ The table lists the items with a text which fails the substitution and the first
  | ------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
  | sparc/gr712rc/smp/4 | /glossary/softwareproduct | substitution in text of spec:/glossary/softwareproduct (mapper spec:/req/root) using prefix '' failed in line 1 of '${rtems:/term}': KeyError: '/glossary/rtems' |
 
-<a id="PackageSummarySparcGr712rcSmp4Coverage"></a>
-
-## Coverage
-
- | Component           | Target        | Configuration    | Scope   | Functions           | Status  | Lines                    | Status  | Branches             | Status  |
- | ------------------- | ------------- | ---------------- | ------- | ------------------- | ------- | ------------------------ | ------- | -------------------- | ------- |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | 0/0 (N/A) [13+2/16] | **NOK** | 5+1/6 (100%) [114+3/119] | OK      | 2/2 (100%) [12+4/18] | OK      |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Empty   | N/A                 | **NOK** | N/A                      | **NOK** | N/A                  | **NOK** |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Good    | 1/1 (100%)          | OK      | 18/18 (100%)             | OK      | 4/4 (100%)           | OK      |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | 0/1 (0.0%) [1/1]    | **NOK** | 3/18 (16.6%) [0/2]       | **NOK** | 2/4 (50.0%)          | **NOK** |
-
-<a id="PackageSummarySparcGr712rcSmp4UnjustifiedGaps"></a>
-
-## Unjustified gaps
-
- | Component           | Target        | Configuration    | Scope   | File                              | Spot                                              |
- | ------------------- | ------------- | ---------------- | ------- | --------------------------------- | ------------------------------------------------- |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | cpukit/score/src/threadqenqueue.c | branch 380/0                                      |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | cpukit/score/src/threadqenqueue.c | line 831                                          |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope   | cpukit/score/src/threadqenqueue.c | function _Thread_queue_Enqueue_do_nothing_extra() |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | bsps/include/bsp/fatal.h          | line 218                                          |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | bsps/include/bsp/fatal.h          | line 220                                          |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 46                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 53                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 54                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 55                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 56                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 57                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 61                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 63                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | branch 63/0                                       |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | branch 63/1                                       |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 64                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 65                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 66                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 68                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 71                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 72                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | line 73                                           |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Overall | cpukit/score/src/chain.c          | function _Chain_Initialize()                      |
-
-<a id="PackageSummarySparcGr712rcSmp4StaleGapItems"></a>
-
-## Stale gap items
-
- | Item                                | Component           | Target        | Configuration    | Scope | File                              | Spot         |
- | ----------------------------------- | ------------------- | ------------- | ---------------- | ----- | --------------------------------- | ------------ |
- | /verification/code-coverage-gap/gap | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope | cpukit/score/src/threadqenqueue.c | branch 375/0 |
- | /verification/code-coverage-gap/gap | sparc/gr712rc/smp/4 | Name Target A | build-config-key | Scope | cpukit/score/src/threadqenqueue.c | line 399     |
-
-<a id="PackageSummarySparcGr712rcSmp4RetriedTestPrograms"></a>
-
-## Retried test programs
-
-The table lists the test programs which the test runner ran again after a failed attempt.
-
- | Component           | Target        | Configuration    | Program      | Failed attempts |
- | ------------------- | ------------- | ---------------- | ------------ | --------------- |
- | sparc/gr712rc/smp/4 | Name Target A | build-config-key | tmfine01.exe | 1               |
+<details><summary>Details</summary>
 
 <a id="PackageSummarySparcGr712rcSmp4Repositories"></a>
 
@@ -1314,13 +1311,16 @@ git log -1
 ```none
 git log -1
 ```
+
+</details>
 """
     package_summary.item["list-repositories"] = False
     package_summary.run()
     with open(package_summary.file, "r", encoding="utf-8") as src:
         summary = src.read()
     assert "Repositories" not in summary
-    assert summary.endswith("| tmfine01.exe | 1               |\n")
+    assert "<details>" not in summary
+    assert summary.endswith("KeyError: '/glossary/rtems' |\n")
     pm2_build = Path(director["/pkg/build/doc-package-manual-2"].directory)
     pm2_index = pm2_build / "source" / "index.rst"
     with open(pm2_index, "r", encoding="utf-8") as src:
@@ -1464,67 +1464,111 @@ def test_packagesummary_make_verdicts():
         }}, {})
 
 
-def test_packagesummary_status_without_aggregation():
+def test_packagesummary_areas_without_aggregation():
+    aggregations = _Aggregations([_Verdicts("c", {}, {}, {})], [], [], [], [])
+    tests = specmake.packagemanual._tests_area(aggregations)
+    assert tests[:3] == ("Tests", "✅", "no test program results")
+    coverage = specmake.packagemanual._coverage_area(aggregations)
+    assert coverage[:3] == ("Coverage", "✅", "no coverage data")
+    specification = specmake.packagemanual._specification_area(
+        aggregations, False, None)
+    assert specification[:3] == ("Specification", "✅", "root not inspected")
+    assert not specification.has_sections
     content = CommonMarkContent(0, context="BSD-2-Clause")
-    reports = [_Verdicts("c", {}, {}, {})]
-    specmake.packagemanual._add_status(content, reports, [], [], False)
-    assert str(content) == """<a id="Passed"></a>
-
-# ✅ Passed
-
-There are no unexpected test failures.  All coverage scopes meet their limits.  There are no stale gap items.
+    specmake.packagemanual._add_overview(content,
+                                         [tests, coverage, specification])
+    specification.sections(content)
+    assert str(
+        content) == """ | Area          | Status | Result                  |
+ | ------------- | ------ | ----------------------- |
+ | Tests         | ✅      | no test program results |
+ | Coverage      | ✅      | no coverage data        |
+ | Specification | ✅      | root not inspected      |
 """
 
 
-def test_packagesummary_sections(monkeypatch):
+def test_packagesummary_areas(monkeypatch):
     monkeypatch.setattr(specmake.packagemanual, "_MAX_GAP_ROWS", 1)
-    content = CommonMarkContent(0, context="BSD-2-Clause")
-    reports = [_Verdicts("c", {}, {}, {})]
-    scope = CoverageScope("c", "t", "k", "s", [], False, [
+    verdicts = _Verdicts("c", {"/t": ["/a"]}, {"/t": {
+        "/a": ["e"]
+    }}, {
+        "/t": {
+            "passed": 2,
+            "expected-failures": 1,
+            "unexpected-failures": 0,
+            "unexpected-passes": 0
+        }
+    })
+    scope = CoverageScope("c", "t", "k", "s", ["1/1", "OK"] * 3, False, [
         CoverageGap("f", "line 1"),
         CoverageGap("f", "line 2"),
         CoverageGap("f", "line 3")
-    ], [])
-    rows = [["Component", "Target", "Configuration", "Scope", "File", "Spot"]]
-    notes: list[str] = []
-    specmake.packagemanual._add_gap_rows(rows, notes, scope, scope.gaps, False)
-    specmake.packagemanual._add_status(content, reports, [], [], True)
-    specmake.packagemanual._add_warnings(content, [])
-    specmake.packagemanual._add_test_overview(content, reports)
-    specmake.packagemanual._add_unexpected_failures(content, reports)
-    specmake.packagemanual._add_not_validated(content, [])
-    specmake.packagemanual._add_failed_substitutions(content, [])
-    specmake.packagemanual._add_retried_programs(content, [])
-    specmake.packagemanual._add_coverage(content, [])
-    specmake.packagemanual._add_gap_section(content, "Gaps", rows, notes)
-    specmake.packagemanual._add_gap_section(content, "Empty", rows[:1], [])
-    assert str(content) == """<a id="Passed"></a>
-
-# ✅ Passed
-
-There are no unexpected test failures.  All coverage scopes meet their limits.  There are no stale gap items.  The specification root is validated.  All item texts pass the substitution.
-
-<a id="TestOverview"></a>
-
-# Test overview
-
-There are no test program results.
-
-<a id="Coverage"></a>
+    ], [CoverageGap("f", "line 4", "/gap")])
+    retried = [RetriedProgram("c", "t", "k", "p.exe", 1)]
+    aggregations = _Aggregations([verdicts], [scope], [], [], retried)
+    tests = specmake.packagemanual._tests_area(aggregations)
+    assert tests[:3] == ("Tests", "❌", "3 test programs, 2 passed, "
+                         "1 expected failure, "
+                         "1 item with unexpected test failures, "
+                         "1 test program has failed attempts")
+    content = CommonMarkContent(0, context="BSD-2-Clause")
+    specmake.packagemanual._add_coverage_issues(content, [verdicts])
+    assert not content
+    aggregations = _Aggregations([_Verdicts("c", {}, {}, verdicts.counts)],
+                                 [scope], [], [], retried)
+    tests = specmake.packagemanual._tests_area(aggregations)
+    assert tests.status == "⚠️"
+    coverage = specmake.packagemanual._coverage_area(aggregations)
+    assert coverage[:3] == ("Coverage", "✅", "1 of 1 scopes meet their "
+                            "limits, 3 unjustified gaps, 1 stale gap item")
+    specification = specmake.packagemanual._specification_area(
+        aggregations, True,
+        _Inspections([{
+            "uid": "/i",
+            "scope": "s",
+            "state": "stale",
+            "detail": "d"
+        }], 2))
+    assert specification[:3] == (
+        "Specification", "❌",
+        "root validated, texts substituted, 1 of 2 inspection scopes pass")
+    assert specification.has_sections
+    content = CommonMarkContent(0, context="BSD-2-Clause")
+    coverage.sections(content)
+    specification.sections(content)
+    assert str(content) == """<a id="Coverage"></a>
 
 # Coverage
 
-There is no coverage data available.
+ | Component | Target | Configuration | Scope | Functions | Status | Lines | Status | Branches | Status |
+ | --------- | ------ | ------------- | ----- | --------- | ------ | ----- | ------ | -------- | ------ |
+ | c         | t      | k             | s     | 1/1       | OK     | 1/1   | OK     | 1/1      | OK     |
 
-<a id="Gaps"></a>
+<a id="UnjustifiedGaps"></a>
 
-# Gaps
+# Unjustified gaps
 
  | Component | Target | Configuration | Scope | File | Spot   |
  | --------- | ------ | ------------- | ----- | ---- | ------ |
  | c         | t      | k             | s     | f    | line 1 |
 
 And 2 more in scope s of t and configuration k of component c.
+
+<a id="StaleGapItems"></a>
+
+# Stale gap items
+
+ | Item | Component | Target | Configuration | Scope | File | Spot   |
+ | ---- | --------- | ------ | ------------- | ----- | ---- | ------ |
+ | /gap | c         | t      | k             | s     | f    | line 4 |
+
+<a id="FailedInspections"></a>
+
+# Failed inspections
+
+ | Inspection | Scope | State | Detail |
+ | ---------- | ----- | ----- | ------ |
+ | /i         | s     | stale | d      |
 """
 
 
