@@ -28,7 +28,7 @@
 import json
 import logging
 import os
-from typing import Iterator, NamedTuple
+from typing import Callable, Iterator, NamedTuple
 
 from specitems import (CommonMarkContent, Copyrights, Item,
                        ItemGetValueContext, Link, ROW_SPAN, TextContent,
@@ -437,6 +437,12 @@ _COUNT_HEADER = ("Passed", "Expected failures", "Unexpected failures",
 _COUNT_KEYS = ("passed", "expected-failures", "unexpected-failures",
                "unexpected-passes")
 
+_COUNT_NAMES = {
+    "expected-failures": ("expected failure", "expected failures"),
+    "unexpected-failures": ("unexpected failure", "unexpected failures"),
+    "unexpected-passes": ("unexpected pass", "unexpected passes")
+}
+
 
 class _FailedSubstitution(NamedTuple):
     component: str
@@ -484,62 +490,14 @@ def _count(count: int, singular: str, plural: str) -> str:
     return f"{count} {singular if count == 1 else plural}"
 
 
-def _add_status(content: TextContent,
-                verdicts: list[_Verdicts],
-                not_validated: list[NotValidatedItem],
-                failed_substitutions: list[_FailedSubstitution],
-                root_inspected: bool,
-                failed_inspections: list[dict] | None = None) -> None:
-    # pylint: disable=too-many-arguments
-    # pylint: disable=too-many-positional-arguments
-    # The test report lists the coverage issues of a target under the UID of
-    # the target.  A coverage scope which misses its limits and a stale gap
-    # item are coverage issues of their target.
-    items = 0
-    targets = 0
-    for verdicts_2 in verdicts:
-        for target, uids in verdicts_2.failures.items():
-            items += sum(1 for uid in uids if uid != target)
-            targets += int(target in uids)
-    causes: list[str] = []
-    if items:
-        causes.append(
-            _count(items, "item with unexpected test failures",
-                   "items with unexpected test failures"))
-    if targets:
-        causes.append(
-            _count(targets, "target with coverage issues",
-                   "targets with coverage issues"))
-    if not_validated:
-        causes.append(
-            _count(len(not_validated), "item is not validated",
-                   "items are not validated"))
-    if failed_substitutions:
-        causes.append(
-            _count(len(failed_substitutions),
-                   "item text fails the substitution",
-                   "item texts fail the substitution"))
-    if failed_inspections:
-        causes.append(
-            _count(len(failed_inspections), "inspection scope fails the check",
-                   "inspection scopes fail the check"))
-    if causes:
-        with content.section("❌ Failed"):
-            content.add_list(causes)
-    else:
-        with content.section("✅ Passed"):
-            root = "  The specification root is validated.  All item " \
-                "texts pass the substitution." if root_inspected else ""
-            inspections = "  All inspection scopes pass the check." \
-                if failed_inspections is not None else ""
-            content.add("There are no unexpected test failures.  All "
-                        "coverage scopes meet their limits.  There are no "
-                        f"stale gap items.{root}{inspections}")
+class _Inspections(NamedTuple):
+    failed: list[dict]
+    total: int
 
 
 def _add_failed_inspections(content: TextContent,
-                            failed_inspections: list[dict] | None) -> None:
-    if not failed_inspections:
+                            inspections: _Inspections | None) -> None:
+    if inspections is None or not inspections.failed:
         return
     with content.section("Failed inspections"):
         rows = [["Inspection", "Scope", "State", "Detail"]]
@@ -547,29 +505,21 @@ def _add_failed_inspections(content: TextContent,
             content.escape(result["uid"]),
             content.escape(result["scope"]), result["state"],
             content.escape(result["detail"])
-        ] for result in failed_inspections)
+        ] for result in inspections.failed)
         content.add_simple_table(rows)
 
 
-def _gather_failed_inspections(
-        checks: list[DirectoryState]) -> list[dict] | None:
+def _gather_inspections(checks: list[DirectoryState]) -> _Inspections | None:
     if not checks:
         return None
     failed: list[dict] = []
+    total = 0
     for check in checks:
         report = check.json_load()
         key = "fails-strict" if report["strict"] else "fails"
         failed.extend(result for result in report["results"] if result[key])
-    return failed
-
-
-def _add_warnings(content: TextContent, retried: list[RetriedProgram]) -> None:
-    if retried:
-        with content.section("⚠️ Warnings"):
-            content.add_list([
-                _count(len(retried), "test program has failed attempts",
-                       "test programs have failed attempts")
-            ])
+        total += len(report["results"])
+    return _Inspections(failed, total)
 
 
 def _add_test_overview(content: TextContent,
@@ -601,9 +551,27 @@ def _add_unexpected_failures(content: TextContent,
                 verdicts_2.component, target, uid, " ".join(
                     _sentence(reason)
                     for reason in reasons.get(target, {}).get(uid, []))
-            ] for uid in uids)
+            ] for uid in uids if uid != target)
     if len(rows) > 1:
         with content.section("Unexpected failures"):
+            content.add_simple_table(rows)
+
+
+def _add_coverage_issues(content: TextContent,
+                         verdicts: list[_Verdicts]) -> None:
+    # The test report lists the coverage issues of a target under the UID of
+    # the target.
+    rows = [["Component", "Target", "Reason"]]
+    for verdicts_2 in verdicts:
+        for target, uids in verdicts_2.failures.items():
+            if target in uids:
+                rows.append([
+                    verdicts_2.component, target, " ".join(
+                        _sentence(reason) for reason in verdicts_2.reasons.get(
+                            target, {}).get(target, []))
+                ])
+    if len(rows) > 1:
+        with content.section("Coverage issues"):
             content.add_simple_table(rows)
 
 
@@ -723,23 +691,171 @@ def _gather_aggregations(
                          sorted(failed_substitutions), retried)
 
 
+_PASSED = "✅"
+
+_WARNING = "⚠️"
+
+_FAILED = "❌"
+
+
+class _Area(NamedTuple):
+    name: str
+    status: str
+    result: str
+    sections: Callable[[TextContent], None]
+    has_sections: bool
+
+
+def _tests_area(aggregations: _Aggregations) -> _Area:
+    totals = dict.fromkeys(_COUNT_KEYS, 0)
+    has_counts = False
+    items = 0
+    for verdicts in aggregations.verdicts:
+        for counts in verdicts.counts.values():
+            has_counts = True
+            for key in _COUNT_KEYS:
+                totals[key] += counts.get(key, 0)
+        for target, uids in verdicts.failures.items():
+            items += sum(1 for uid in uids if uid != target)
+    if has_counts:
+        parts = [
+            _count(sum(totals.values()), "test program", "test programs"),
+            f"{totals['passed']} passed"
+        ]
+        parts.extend(
+            _count(totals[key], singular, plural)
+            for key, (singular, plural) in _COUNT_NAMES.items() if totals[key])
+    else:
+        parts = ["no test program results"]
+    if items:
+        parts.append(
+            _count(items, "item with unexpected test failures",
+                   "items with unexpected test failures"))
+    retried = aggregations.retried
+    if retried:
+        parts.append(
+            _count(len(retried), "test program has failed attempts",
+                   "test programs have failed attempts"))
+    status = _FAILED if items else _WARNING if retried else _PASSED
+
+    def sections(content: TextContent) -> None:
+        _add_test_overview(content, aggregations.verdicts)
+        _add_unexpected_failures(content, aggregations.verdicts)
+        _add_retried_programs(content, retried)
+
+    return _Area("Tests", status, ", ".join(parts), sections, True)
+
+
+def _coverage_area(aggregations: _Aggregations) -> _Area:
+    # A coverage scope which misses its limits and a stale gap item are
+    # coverage issues of their target.
+    targets = sum(
+        int(target in uids) for verdicts in aggregations.verdicts
+        for target, uids in verdicts.failures.items())
+    scopes = aggregations.scopes
+    if scopes:
+        meet = sum(1 for scope in scopes if not scope.error)
+        parts = [f"{meet} of {len(scopes)} scopes meet their limits"]
+    else:
+        parts = ["no coverage data"]
+    gaps = sum(len(scope.gaps) for scope in scopes)
+    if gaps:
+        parts.append(_count(gaps, "unjustified gap", "unjustified gaps"))
+    stale = sum(len(scope.stale) for scope in scopes)
+    if stale:
+        parts.append(_count(stale, "stale gap item", "stale gap items"))
+    if targets:
+        parts.append(
+            _count(targets, "target with coverage issues",
+                   "targets with coverage issues"))
+
+    def sections(content: TextContent) -> None:
+        _add_coverage_issues(content, aggregations.verdicts)
+        _add_coverage(content, scopes)
+        rows = [[
+            "Component", "Target", "Configuration", "Scope", "File", "Spot"
+        ]]
+        notes: list[str] = []
+        for scope in scopes:
+            _add_gap_rows(rows, notes, scope, scope.gaps, False)
+        _add_gap_section(content, "Unjustified gaps", rows, notes)
+        rows = [[
+            "Item", "Component", "Target", "Configuration", "Scope", "File",
+            "Spot"
+        ]]
+        notes = []
+        for scope in scopes:
+            _add_gap_rows(rows, notes, scope, scope.stale, True)
+        _add_gap_section(content, "Stale gap items", rows, notes)
+
+    return _Area("Coverage", _FAILED if targets else _PASSED, ", ".join(parts),
+                 sections, True)
+
+
+def _specification_area(aggregations: _Aggregations, root_inspected: bool,
+                        inspections: _Inspections | None) -> _Area:
+    not_validated = aggregations.not_validated
+    failed_substitutions = aggregations.failed_substitutions
+    parts: list[str] = []
+    if not root_inspected:
+        parts.append("root not inspected")
+    elif not_validated:
+        parts.append(
+            _count(len(not_validated), "item is not validated",
+                   "items are not validated"))
+    else:
+        parts.append("root validated")
+    if failed_substitutions:
+        parts.append(
+            _count(len(failed_substitutions),
+                   "item text fails the substitution",
+                   "item texts fail the substitution"))
+    elif root_inspected:
+        parts.append("texts substituted")
+    failed = bool(not_validated or failed_substitutions)
+    if inspections is not None:
+        passed = inspections.total - len(inspections.failed)
+        parts.append(f"{passed} of {inspections.total} inspection scopes pass")
+        failed = failed or bool(inspections.failed)
+
+    def sections(content: TextContent) -> None:
+        _add_not_validated(content, not_validated)
+        _add_failed_substitutions(content, failed_substitutions)
+        _add_failed_inspections(content, inspections)
+
+    return _Area("Specification", _FAILED if failed else _PASSED,
+                 ", ".join(parts), sections, failed)
+
+
+def _add_overview(content: TextContent, areas: list[_Area]) -> None:
+    content.add_simple_table([["Area", "Status", "Result"]] +
+                             [[area.name, area.status, area.result]
+                              for area in areas])
+
+
 class PackageSummary(DirectoryState):
     """
     Builds a package summary in CommonMark.
 
-    The summary states the overall status at its beginning.  It takes the
-    verdicts from the analysis of each test aggregation and needs no test
-    report.  A specification root which is not validated fails the package.
-    The summary then lists every related item which is not validated.  An item
-    text which fails the substitution fails the package.  Only a test
-    aggregation inspects the specification root and the item texts.  A test
-    program with failed attempts gives a warning.  The summary omits the
-    sections of warnings, failures, not validated items, failed substitutions,
-    failed inspections, gaps, stale gap items and retried test programs
-    without entries.  A scope which fails the gate of an inspection check
-    fails the package.  The
-    summary lists the repositories of the package, unless the
-    list-repositories attribute is false.
+    The heading of the summary states the overall status.  An overview table
+    follows with one row for each of the areas tests, coverage and
+    specification.  The summary shows the sections of a failing area and of
+    an area with a warning below the overview table.  A collapsed details
+    block holds the sections of a passing area and the repositories of the
+    package.  The summary omits a section without entries and a details block
+    without sections.
+
+    The summary takes the verdicts from the analysis of each test aggregation
+    and needs no test report.  An item with unexpected test failures fails
+    the tests area.  A test program with failed attempts gives a warning in
+    the tests area.  A target with coverage issues fails the coverage area.
+    A specification root which is not validated fails the specification area.
+    The summary then lists every related item which is not validated.  An
+    item text which fails the substitution fails the specification area.
+    Only a test aggregation inspects the specification root and the item
+    texts.  A scope which fails the gate of an inspection check fails the
+    specification area.  The summary lists the repositories of the package,
+    unless the list-repositories attribute is false.
     """
 
     def run(self) -> None:
@@ -754,40 +870,31 @@ class PackageSummary(DirectoryState):
         for check in self.inputs("inspection-check"):
             assert isinstance(check, DirectoryState)
             checks.append(check)
-        failed_inspections = _gather_failed_inspections(checks)
+        areas = [
+            _tests_area(aggregations),
+            _coverage_area(aggregations),
+            _specification_area(aggregations, bool(test_aggregators),
+                                _gather_inspections(checks))
+        ]
+        failed = any(area.status == _FAILED for area in areas)
+        ident = self.component["ident"]
         content = CommonMarkContent(0, context=self.mapper.context)
-        with content.section(f"Package summary - {self.component['ident']}"):
-            _add_status(content, aggregations.verdicts,
-                        aggregations.not_validated,
-                        aggregations.failed_substitutions,
-                        bool(test_aggregators), failed_inspections)
-            _add_warnings(content, aggregations.retried)
-            _add_test_overview(content, aggregations.verdicts)
-            _add_unexpected_failures(content, aggregations.verdicts)
-            _add_not_validated(content, aggregations.not_validated)
-            _add_failed_substitutions(content,
-                                      aggregations.failed_substitutions)
-            _add_failed_inspections(content, failed_inspections)
-            _add_coverage(content, aggregations.scopes)
-            rows = [[
-                "Component", "Target", "Configuration", "Scope", "File", "Spot"
-            ]]
-            notes: list[str] = []
-            for scope in aggregations.scopes:
-                _add_gap_rows(rows, notes, scope, scope.gaps, False)
-            _add_gap_section(content, "Unjustified gaps", rows, notes)
-            rows = [[
-                "Item", "Component", "Target", "Configuration", "Scope",
-                "File", "Spot"
-            ]]
-            notes = []
-            for scope in aggregations.scopes:
-                _add_gap_rows(rows, notes, scope, scope.stale, True)
-            _add_gap_section(content, "Stale gap items", rows, notes)
-            _add_retried_programs(content, aggregations.retried)
-            if self.item.get("list-repositories", True):
-                with content.section("Repositories"):
-                    self._add_repositories(content)
+        with content.section(f"{_FAILED if failed else _PASSED} Package "
+                             f"summary - {ident}"):
+            _add_overview(content, areas)
+            for area in areas:
+                if area.status != _PASSED:
+                    area.sections(content)
+            passed = [area for area in areas if area.status == _PASSED]
+            repositories = self.item.get("list-repositories", True)
+            if repositories or any(area.has_sections for area in passed):
+                content.add("<details><summary>Details</summary>")
+                for area in passed:
+                    area.sections(content)
+                if repositories:
+                    with content.section("Repositories"):
+                        self._add_repositories(content)
+                content.add("</details>")
         content.write(summary_file)
         path = self.mapper.create_content().path(summary_file)
         self.description.add(f"""Produce the package summary file

@@ -519,8 +519,10 @@ def test_package_summary(caplog, tmpdir):
     director = package.director
     text = _summary(director)
     report = director["/pkg/inspection/check"].json_load()
+    total = len(report["results"])
     failed = [result for result in report["results"] if result["fails"]]
-    assert f"- {len(failed)} inspection scopes fail the check" in text
+    assert f"{total - len(failed)} of {total} inspection scopes pass" in text
+    assert "| Specification | ❌" in text
     assert "## Failed inspections" in text
     assert "/pkg/inspection/file-stale" in text
     assert "/pkg/inspection/not-baselined" not in text
@@ -531,19 +533,16 @@ def test_package_summary(caplog, tmpdir):
     report = director["/pkg/inspection/check"].json_load()
     assert report["strict"] is True
     failed = [result for result in report["results"] if result["fails-strict"]]
-    assert f"- {len(failed)} inspection scopes fail the check" in text
+    assert f"{total - len(failed)} of {total} inspection scopes pass" in text
     assert "/pkg/inspection/not-baselined" in text
 
 
 def test_package_summary_passed():
-    content = CommonMarkContent(0, context="BSD-2-Clause")
-    specmake.packagemanual._add_status(content, [], [], [], False, [])
-    assert str(content) == """<a id="Passed"></a>
-
-# ✅ Passed
-
-There are no unexpected test failures.  All coverage scopes meet their limits.  There are no stale gap items.  All inspection scopes pass the check.
-"""
+    aggregations = specmake.packagemanual._Aggregations([], [], [], [], [])
+    area = specmake.packagemanual._specification_area(
+        aggregations, False, specmake.packagemanual._Inspections([], 3))
+    assert area[:3] == ("Specification", "✅",
+                        "root not inspected, 3 of 3 inspection scopes pass")
 
 
 def test_state_fails():
