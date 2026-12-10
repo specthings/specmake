@@ -1,0 +1,27 @@
+SPDX-License-Identifier: CC-BY-SA-4.0 OR BSD-2-Clause
+copyrights:
+- Copyright (C) 2026 embedded brains GmbH & Co. KG
+enabled-by: true
+links:
+- role: spec-member
+  uid: root
+- role: spec-refinement
+  spec-key: role
+  spec-value: inspection-superseded-by
+  uid: link
+spec-description: null
+spec-example: null
+spec-info:
+  dict:
+    attributes: {}
+    description: |
+      It defines the inspection superseded by role of links.  The link target
+      shall be the inspection which supersedes this inspection.  The link has
+      the meaning of an inspection supersedes link in the opposite direction.
+      A superseded inspection uses it if the newer inspection resides in a
+      specification which does not contain the superseded inspection.  Only
+      the newest inspection of a chain is checked.
+    mandatory-attributes: all
+spec-name: Inspection Superseded By Link Role
+spec-type: pkg-inspection-superseded-by-role
+type: spec

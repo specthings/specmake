@@ -38,7 +38,8 @@ from specitems import (CommonMarkContent, SphinxContent, create_unique_link,
 from specmake.cliupdateinspections import cliupdateinspections
 from specmake.directorystate import reference_directory
 from specmake.inspection import (State, _add_inspected_findings, _Context,
-                                 _finding_term, baseline, item_digest, renew)
+                                 _finding_term, baseline, current_rounds,
+                                 is_superseded, item_digest, renew)
 
 from specware import inspection_problems
 
@@ -92,6 +93,12 @@ def test_inspection_check(caplog, tmpdir):
     assert states[(f"{pre}non-compliant", "judgement")] == "untracked"
     assert states[(f"{pre}new-round", "file dir/a.txt")] == "valid"
     assert not any(uid == f"{pre}old-round" for uid, _ in states)
+    # A superseded round may declare the link to the newer round.
+    assert states[(f"{pre}reverse-new", "file dir/a.txt")] == "valid"
+    assert not any(uid == f"{pre}reverse-old" for uid, _ in states)
+    old = director.item_cache[f"{pre}reverse-old"]
+    assert is_superseded(old)
+    assert current_rounds(old) == [director.item_cache[f"{pre}reverse-new"]]
     assert states[(f"{pre}item-scope", "item")] == "not baselined"
     # A reference takes the directory of the directory state which provides
     # its files.
@@ -652,6 +659,8 @@ Rationale
 """ in text
     assert """Supersedes
     2026-11-24 (not-applicable)""" in text
+    assert """Supersedes
+    2026-11-20 (compliant)""" in text
     # An error box begins the section of an inspection which relates to no
     # finding of the analyses which its group covers.
     assert """Inspection /pkg/inspection/finding-other-analysis
