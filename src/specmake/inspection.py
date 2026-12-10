@@ -26,19 +26,20 @@
 
 from dataclasses import dataclass
 import enum
+import fnmatch
 import logging
 import os
 import posixpath
 from typing import Any, Callable, Iterable, Iterator
 
 from specitems import (DirectoryOf, Item, Link, Person, Ranges, TextContent,
-                       data_digest, get_citation_group_members, list_terms,
-                       locate_scope, scope_name, scope_ranges)
+                       data_digest, get_citation_group_members, hash_file,
+                       list_terms, locate_scope, scope_name, scope_ranges)
 from specitems import item_digest as specitems_item_digest
 
 from .directorystate import DirectoryState, subject_directory
 from .pkgitems import BuildItemMapper
-from .sarif import Finding, load
+from .sarif import Artifact, Finding, load, source_file
 
 #: The item data keys which the digest of an item scope does not cover.  A
 #: copyright year bump does not change an artefact, and the buildspace adds
@@ -54,6 +55,8 @@ _GROUP_TYPE = "pkg/inspection-group"
 StateOf = Callable[[Item], DirectoryState | None]
 
 _ROLE = "inspection-subject"
+
+_FINDING_SCOPES = ("finding", "finding-pattern")
 
 
 class State(enum.Enum):
@@ -132,6 +135,12 @@ def _scope_name(scope: dict) -> str:
             f"{scope['file']} {location}"
         return f"finding {scope['identifier']} {scope['tool']} " \
             f"{scope['rule']} {where}: {scope['message']}"
+    if scope["scope"] == "finding-pattern":
+        location = scope.get("logical-location")
+        where = scope["file"] if location is None else \
+            f"{scope['file']} {location}"
+        return f"finding pattern {scope['tool']} {scope['rule']} {where}: " \
+            f"{scope['message']}"
     return scope_name(scope)
 
 
@@ -156,6 +165,20 @@ def _matches(scope: dict, finding: Finding) -> bool:
         finding.logical_location,
         finding.message) == (scope["tool"], scope["rule"], scope["file"],
                              scope.get("logical-location"), scope["message"])
+
+
+def matches_pattern(scope: dict, finding: Finding) -> bool:
+    """
+    Return true if the finding pattern scope matches the finding.
+
+    The tool, the rule, the logical location and the message are exact.  The
+    file is a shell-style pattern in which an asterisk also matches a slash.
+    """
+    return (finding.tool, finding.rule, finding.logical_location,
+            finding.message) == (scope["tool"], scope["rule"],
+                                 scope.get("logical-location"),
+                                 scope["message"]) and fnmatch.fnmatchcase(
+                                     finding.artifact.path, scope["file"])
 
 
 def _finding_name(finding: Finding) -> str:
@@ -214,6 +237,8 @@ class _Context:
             return item_digest(target), None
         if kind == "finding":
             return self._finding_digest(scope, target, user), None
+        if kind == "finding-pattern":
+            return self._pattern_digest(scope, target, user), None
         return locate_scope(scope, target, self.directory)
 
     def _finding_digest(self, scope: dict, target: Item,
@@ -232,6 +257,47 @@ class _Context:
                 return data_digest({"finding": list(finding.key)})
         return None
 
+    def _pattern_digest(self, scope: dict, target: Item,
+                        user: Item) -> str | None:
+        """
+        Return the digest of the set of the digests of the artifacts of the
+        findings which the pattern matches, or None if it matches no finding.
+
+        The digest covers the content of the artifacts and not their paths,
+        so that an artifact with the same content under another path keeps
+        the digest.
+        """
+        artifacts = {
+            (finding.artifact.path, finding.artifact.digest): finding.artifact
+            for finding in self.findings(target, user)
+            if matches_pattern(scope, finding)
+        }
+        digests = {
+            self._artifact_digest(artifact, target, user)
+            for artifact in artifacts.values()
+        }
+        if not digests:
+            return None
+        return data_digest({"finding-pattern": sorted(digests)})
+
+    def _artifact_digest(self, artifact: Artifact, target: Item,
+                         user: Item) -> str:
+        """
+        Return the digest of the artifact which the log gives, otherwise the
+        digest of the file of the artifact in the base directories.  The digest
+        of a symbolic link is the digest of the file which it refers to.
+
+        Raises:
+            ValueError: The artifact has no digest.
+        """
+        if artifact.digest is not None:
+            return f"sha-256:{artifact.digest}"
+        path = source_file(artifact, self._bases)
+        if path is None:
+            raise ValueError(f"{user.uid}: the artifact {artifact.path} of "
+                             f"the analysis {target.uid} has no digest")
+        return hash_file(os.path.realpath(path))
+
 
 def _check_superseded(item: Item, scope: dict, target: Item) -> Result | None:
     """
@@ -245,6 +311,18 @@ def _check_superseded(item: Item, scope: dict, target: Item) -> Result | None:
                   f"{target.uid} is superseded by {current}")
 
 
+def _absent(item: Item, scope: dict, name: str) -> Result:
+    """ Return the result of a scope whose content no longer exists. """
+    if scope["scope"] == "finding-pattern":
+        return Result(item.uid, State.STALE, name,
+                      "the pattern matches no finding")
+    if scope["scope"] == "finding" or item["verdict"] == "non-compliant":
+        return Result(item.uid, State.ABSENT, name,
+                      "the inspected content no longer exists")
+    return Result(item.uid, State.LOST, name,
+                  "the evidence of the judgement no longer exists")
+
+
 def _check_scope(item: Item, scope: dict, target: Item,
                  context: _Context) -> Result:
     name = _scope_name(scope)
@@ -253,15 +331,14 @@ def _check_scope(item: Item, scope: dict, target: Item,
                       f"the directory of {target.uid} is not present")
     expected = scope["hash"]
     if expected is None:
+        if scope["scope"] == "finding-pattern" and context.locate(
+                scope, target, item)[0] is None:
+            return _absent(item, scope, name)
         return Result(item.uid, State.NOT_BASELINED, name,
                       "no digest is recorded")
     actual, ranges = context.locate(scope, target, item)
     if actual is None:
-        if scope["scope"] == "finding" or item["verdict"] == "non-compliant":
-            return Result(item.uid, State.ABSENT, name,
-                          "the inspected content no longer exists")
-        return Result(item.uid, State.LOST, name,
-                      "the evidence of the judgement no longer exists")
+        return _absent(item, scope, name)
     if actual != expected:
         return Result(item.uid, State.STALE, name,
                       f"expected {expected} but got {actual}")
@@ -365,7 +442,7 @@ def _check_relation(item: Item) -> Iterator[Result]:
         for group in item.parents("inspection-member")
         for link in group.links_to_parents("inspection-covered-analysis")
     }
-    if covered and not any(scope["scope"] == "finding"
+    if covered and not any(scope["scope"] in _FINDING_SCOPES
                            for link in item.links_to_parents(_ROLE)
                            if link.item.uid in covered
                            for scope in link["scopes"]):
@@ -375,17 +452,50 @@ def _check_relation(item: Item) -> Iterator[Result]:
             "its group covers")
 
 
-def _inspected_findings(group: Item) -> set[tuple[str, str]]:
-    keys = set()
+#: Returns the inspection of the finding of the analysis with the UID, or None
+#: if no member of the inspection group inspects it.
+InspectionOf = Callable[[str, Finding], Item | None]
+
+
+def inspected_findings(group: Item, judged_only: bool = False) -> InspectionOf:
+    """
+    Return the inspections which the current members of the inspection group
+    make of the findings of the analyses.
+
+    A finding scope inspects the finding with its identifier.  A finding
+    pattern scope inspects each finding which it matches.  A finding scope
+    takes precedence over a finding pattern scope.
+
+    Args:
+        group: The inspection group.
+        judged_only: If true, then only the inspections with a verdict
+            count.
+    """
+    exact: dict[tuple[str, str], Item] = {}
+    patterns: list[tuple[str, dict, Item]] = []
     for member in group.links_to_children("inspection-member"):
         inspection = member.item
-        if is_superseded(inspection):
+        if is_superseded(inspection) or (judged_only
+                                         and inspection["verdict"] is None):
             continue
         for link in inspection.links_to_parents(_ROLE):
             for scope in link["scopes"]:
                 if scope["scope"] == "finding":
-                    keys.add((link.item.uid, finding_identifier(scope)))
-    return keys
+                    exact[(link.item.uid,
+                           finding_identifier(scope))] = inspection
+                elif scope["scope"] == "finding-pattern":
+                    patterns.append((link.item.uid, scope, inspection))
+
+    def _inspection_of(analysis: str, finding: Finding) -> Item | None:
+        inspection = exact.get((analysis, finding.identifier))
+        if inspection is not None:
+            return inspection
+        for uid, scope, pattern_inspection in patterns:
+            if uid == analysis and matches_pattern(scope, finding):
+                return pattern_inspection
+        return None
+
+    return _inspection_of
 
 
 def _check_group(group: Item, context: _Context) -> Iterator[Result]:
@@ -393,15 +503,15 @@ def _check_group(group: Item, context: _Context) -> Iterator[Result]:
     Yield a result for each finding of a covered analysis which no member
     inspects.
     """
-    inspected = _inspected_findings(group)
+    inspection_of = inspected_findings(group)
     for link in group.links_to_parents("inspection-covered-analysis"):
         open_findings = {
             finding.identifier: finding
             for finding in context.findings(link.item, group)
         }
         for finding in sorted(
-            (finding for identifier, finding in open_findings.items()
-             if (link.item.uid, identifier) not in inspected),
+            (finding for finding in open_findings.values()
+             if inspection_of(link.item.uid, finding) is None),
                 key=lambda finding: (finding.key[:5], finding.identifier)):
             yield Result(
                 group.uid, State.UNDISPOSITIONED, _finding_name(finding),
@@ -546,8 +656,8 @@ def baseline(data: dict, uid: str, report: dict) -> int:
                 if current["digest"] is not None:
                     scope["hash"] = current["digest"]
                     count += 1
-            elif scope["hash"] == current["digest"] and current.get(
-                    "ranges", scope["ranges"]) != scope["ranges"]:
+            elif scope["hash"] == current["digest"] and "ranges" in current \
+                    and current["ranges"] != scope["ranges"]:
                 scope["ranges"] = current["ranges"]
                 count += 1
     return count

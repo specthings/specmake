@@ -35,8 +35,7 @@ from specitems import (Item, ItemGetValueContext, TextContent,
                        base64_to_hex_text, hash_file, list_terms)
 
 from .directorystate import DirectoryState
-from .inspection import (finding_identifier, finding_label, inspection_label,
-                         is_superseded)
+from .inspection import finding_label, inspected_findings, inspection_label
 from .linkhub import LinkHub
 from .pkgitems import BuildItem
 from .sarif import (Finding, FindingKey, check_identifier, load, source_file)
@@ -108,24 +107,6 @@ def _listing_documents(group: Item) -> list[Item]:
         link.item for link in group.links_to_children(FINDINGS_ROLE)
         if link.item.enabled
     ]
-
-
-def _inspections(group: Item) -> dict[tuple[str, str], Item]:
-    """
-    Return the current judged inspections of the group by the analysis and the
-    identity of the inspected finding.
-    """
-    inspections: dict[tuple[str, str], Item] = {}
-    for link in group.links_to_children("inspection-member"):
-        inspection = link.item
-        if is_superseded(inspection) or inspection["verdict"] is None:
-            continue
-        for inspected in inspection.links_to_parents("inspection-subject"):
-            for scope in inspected["scopes"]:
-                if scope["scope"] == "finding":
-                    inspections[(inspected.item.uid,
-                                 finding_identifier(scope))] = inspection
-    return inspections
 
 
 def _disposition(content: TextContent, disposed: _Disposed) -> str:
@@ -228,7 +209,7 @@ class FindingsProvider:
 
         A judged inspection of the group is the disposition of a finding.
         """
-        inspections = _inspections(group)
+        inspection_of = inspected_findings(group, judged_only=True)
         findings: list[_Disposed] = []
         all_paths: list[str] = []
         for link in group.links_to_parents("inspection-covered-analysis"):
@@ -238,10 +219,8 @@ class FindingsProvider:
             for path in paths:
                 for finding in load([path], self.source_directories()):
                     findings.append(
-                        _Disposed(
-                            finding,
-                            inspections.get(
-                                (analysis.uid, finding.identifier)), path))
+                        _Disposed(finding,
+                                  inspection_of(analysis.uid, finding), path))
         return Group(group, findings, all_paths)
 
     def _get_findings_summary(self, ctx: ItemGetValueContext) -> str:

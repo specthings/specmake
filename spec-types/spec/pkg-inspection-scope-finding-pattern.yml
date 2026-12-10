@@ -1,0 +1,68 @@
+SPDX-License-Identifier: CC-BY-SA-4.0 OR BSD-2-Clause
+copyrights:
+- Copyright (C) 2026 embedded brains GmbH & Co. KG
+enabled-by: true
+links:
+- role: spec-member
+  uid: root
+- role: spec-refinement
+  spec-key: scope
+  spec-value: finding-pattern
+  uid: inspection-scope
+spec-description: null
+spec-example: null
+spec-info:
+  dict:
+    attributes:
+      file:
+        description: |
+          It shall be the pattern of the paths of the artifacts of the
+          findings.  The path of an artifact is specified by the file
+          attribute of the inspection finding scope.  The characters `*`,
+          `?` and `[` start a wildcard of a shell-style pattern as
+          specified by the module fnmatch of Python.  A `*` also matches a
+          slash.
+        spec-type: str
+      logical-location:
+        description: |
+          It shall be the logical location of the findings as specified by the
+          logical location attribute of the inspection finding scope.
+        spec-type: str
+      message:
+        description: |
+          It shall be the message of the findings.
+        spec-type: str
+      rule:
+        description: |
+          It shall be the rule which reported the findings.
+        spec-type: str
+      tool:
+        description: |
+          It shall be the name of the static analyser which reported the
+          findings.
+        spec-type: str
+    description: |
+      This set of attributes specifies the inspected findings of a static
+      analyser with the same tool, rule, logical location and message, and an
+      artifact path which matches the pattern of the file attribute.  The
+      target of the inspection subject link shall be a directory state with
+      SARIF files.  A finding without a logical location matches only a scope
+      without a logical location attribute.  The pattern covers the findings
+      of an artifact whose path changes from build to build, such as an
+      archive member with a build ordinal in its name.  The digest covers the
+      set of the digests of the artifacts of the matched findings.  The digest
+      of an artifact is the SHA-256 digest which the SARIF log gives for it as
+      specified by section 3.24.11 of the Static Analysis Results Interchange
+      Format (SARIF) Version 2.1.0.  Otherwise, it is the digest of the file
+      of the artifact in the source directories of the inspection check.  The
+      digest does not cover the paths, so that an artifact with the same
+      content under another path keeps the digest.  A pattern which matches
+      no finding is stale.
+    mandatory-attributes:
+    - file
+    - message
+    - rule
+    - tool
+spec-name: Inspection Finding Pattern Scope
+spec-type: pkg-inspection-scope-finding-pattern
+type: spec

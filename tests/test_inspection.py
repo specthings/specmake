@@ -27,16 +27,18 @@
 import json
 from pathlib import Path
 import shutil
+from types import SimpleNamespace
 
 import pytest
 
 from specitems import (CommonMarkContent, SphinxContent, create_unique_link,
-                       data_digest, hash_file_lines, lines_digest, load_data)
+                       data_digest, hash_file, hash_file_lines, lines_digest,
+                       load_data)
 
 from specmake.cliupdateinspections import cliupdateinspections
 from specmake.directorystate import reference_directory
-from specmake.inspection import (State, _add_inspected_findings, _finding_term,
-                                 baseline, item_digest, renew)
+from specmake.inspection import (State, _add_inspected_findings, _Context,
+                                 _finding_term, baseline, item_digest, renew)
 
 from specware import inspection_problems
 
@@ -381,8 +383,11 @@ def test_inspection_finding_identity(caplog, tmpdir):
     item = package.director.item_cache["/pkg/spamr/inspection-nopinion"]
     item.data["links"][0]["scopes"][0]["hash"] = digest
     check.build()
-    assert _states(check.json_load())[("/pkg/spamr/inspection-nopinion",
-                                       nopinion)] == "valid"
+    report = check.json_load()
+    assert _states(report)[("/pkg/spamr/inspection-nopinion",
+                            nopinion)] == "valid"
+    # A scope with a digest and without ranges stays as it is
+    assert baseline(item.data, "/pkg/spamr/inspection-nopinion", report) == 0
     # Each finding of a covered analysis needs an inspection
     scanner = sorted((scope for (uid, scope), state in states.items()
                       if uid == "/pkg/spamr/group-quality-scanner"),
@@ -394,6 +399,208 @@ def test_inspection_finding_identity(caplog, tmpdir):
         "QSC-N6LNMA QualityScanner TBD /rtems/req/action /rtems/req/action:/text: "
         "TBD found"
     ]
+
+
+_N_O = "sha-256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
+
+def test_inspection_finding_pattern(caplog, tmpdir):
+    package = create_package(caplog, Path(tmpdir), Path("spec-packagebuild"),
+                             ["inspection", "paf-spamr"])
+    uid = "/pkg/spamr/inspection-nopinion"
+    item = package.director.item_cache[uid]
+    scope = {
+        "scope": "finding-pattern",
+        "file": "LIBDIR/librtemscpu.a/*.o",
+        "logical-location": "f",
+        "message": "TN-0009 back-to-back-store",
+        "rule": "TN-0009/back-to-back-store",
+        "tool": "nopinion",
+        "hash": None
+    }
+    item.data["links"][0]["scopes"] = [scope]
+    check = package.director["/pkg/inspection/check"]
+    check.build()
+    report = check.json_load()
+    states = _states(report)
+    name = "finding pattern nopinion TN-0009/back-to-back-store " \
+        "LIBDIR/librtemscpu.a/*.o f: TN-0009 back-to-back-store"
+    assert states[(uid, name)] == "not baselined"
+    # The digest covers the content of the matched artifacts
+    digest = report["inspections"][uid][0]["scopes"][0]["digest"]
+    assert digest == data_digest({"finding-pattern": [_N_O]})
+    scope["hash"] = digest
+    check.build()
+    report = check.json_load()
+    states = _states(report)
+    assert states[(uid, name)] == "valid"
+    # A scope with a digest and without ranges stays as it is
+    assert baseline(item.data, uid, report) == 0
+    # The pattern dispositions the finding of m.o, and not the finding of
+    # app.exe with the same rule and message.
+    group = [
+        scope for (group_uid, scope), state in states.items()
+        if group_uid == "/pkg/spamr/group-nopinion"
+    ]
+    assert group == [
+        "NOP-JTB64K nopinion TN-0009/back-to-back-store LIBDIR/app.exe g: "
+        "TN-0009 back-to-back-store"
+    ]
+    # The logical location is exact
+    scope["logical-location"] = "g"
+    check.build()
+    name = "finding pattern nopinion TN-0009/back-to-back-store " \
+        "LIBDIR/librtemscpu.a/*.o g: TN-0009 back-to-back-store"
+    assert _states(check.json_load())[(uid, name)] == "stale"
+    # A pattern without a digest which matches no finding is stale
+    scope["hash"] = None
+    check.build()
+    assert _states(check.json_load())[(uid, name)] == "stale"
+
+
+def _pattern_context(tmp_path: Path, results: list[dict],
+                     artifacts: list[dict]) -> tuple[_Context, dict]:
+    sarif = tmp_path / "a.sarif"
+    sarif.write_text(json.dumps({
+        "runs": [{
+            "tool": {
+                "driver": {
+                    "name": "t"
+                }
+            },
+            "artifacts": artifacts,
+            "results": results
+        }]
+    }),
+                     encoding="utf-8")
+    state = SimpleNamespace(files=lambda: [str(sarif)])
+    context = _Context(lambda target: state, lambda target: None,
+                       [str(tmp_path)])
+    scope = {
+        "scope": "finding-pattern",
+        "file": "*.c",
+        "message": "m",
+        "rule": "r",
+        "tool": "t",
+        "hash": None
+    }
+    return context, scope
+
+
+def _result(index: int) -> dict:
+    return {
+        "ruleId": "r",
+        "message": {
+            "text": "m"
+        },
+        "locations": [{
+            "physicalLocation": {
+                "artifactLocation": {
+                    "index": index
+                }
+            }
+        }]
+    }
+
+
+def test_finding_pattern_digest(monkeypatch, tmpdir):
+    tmp_path = Path(tmpdir)
+    (tmp_path / "a.c").write_text("a\n", encoding="utf-8")
+    (tmp_path / "b.c").write_text("a\n", encoding="utf-8")
+    artifacts = [{
+        "location": {
+            "uri": "a.c"
+        }
+    }, {
+        "location": {
+            "uri": "b.c"
+        }
+    }, {
+        "location": {
+            "uri": "x.c"
+        },
+        "hashes": {
+            "sha-256": "00"
+        }
+    }, {
+        "location": {
+            "uri": "gone.c"
+        }
+    }]
+    target = SimpleNamespace(uid="/a")
+    user = SimpleNamespace(uid="/u")
+    # Two artifacts with the same content give one digest.  An artifact
+    # without a digest in the log gets the digest of its file.
+    context, scope = _pattern_context(tmp_path,
+                                      [_result(0), _result(1)], artifacts)
+    same = data_digest({"finding-pattern": [hash_file(str(tmp_path / "a.c"))]})
+    assert context.locate(scope, target, user) == (same, None)
+    context, scope = _pattern_context(tmp_path,
+                                      [_result(0), _result(2)], artifacts)
+    assert context.locate(scope, target, user)[0] == data_digest({
+        "finding-pattern":
+        sorted([hash_file(str(tmp_path / "a.c")), "sha-256:00"])
+    })
+    scope["file"] = "z*"
+    assert context.locate(scope, target, user) == (None, None)
+    # A location without an artifact index takes the digest of the artifact
+    # with the same URI
+    uri_only = _result(0)
+    uri_only["locations"][0]["physicalLocation"]["artifactLocation"] = {
+        "uri": "x.c"
+    }
+    context, scope = _pattern_context(tmp_path, [uri_only], artifacts)
+    assert context.locate(scope, target, user)[0] == data_digest(
+        {"finding-pattern": ["sha-256:00"]})
+    # Each artifact is hashed once
+    hashed: list[str] = []
+
+    def _hash_file(path: str) -> str:
+        hashed.append(path)
+        return hash_file(path)
+
+    monkeypatch.setattr(specmake.inspection, "hash_file", _hash_file)
+    context, scope = _pattern_context(tmp_path,
+                                      [_result(0), _result(0)], artifacts)
+    assert context.locate(scope, target, user) == (same, None)
+    assert hashed == [str(tmp_path / "a.c")]
+    # A symbolic link gives the digest of the file which it refers to
+    (tmp_path / "l.c").symlink_to("a.c")
+    context, scope = _pattern_context(tmp_path, [_result(0)], [{
+        "location": {
+            "uri": "l.c"
+        }
+    }])
+    assert context.locate(scope, target, user) == (same, None)
+    # An item or a document artifact takes the digest of the log
+    items = [{
+        "properties": {
+            "uid": "/x",
+            "kind": "item"
+        },
+        "hashes": {
+            "sha-256": "01"
+        }
+    }, {
+        "properties": {
+            "uid": "/x",
+            "kind": "document",
+            "path": "d.c"
+        },
+        "hashes": {
+            "sha-256": "02"
+        }
+    }]
+    context, scope = _pattern_context(tmp_path,
+                                      [_result(0), _result(1)], items)
+    scope["file"] = "/x*"
+    assert context.locate(scope, target, user)[0] == data_digest(
+        {"finding-pattern": ["sha-256:01", "sha-256:02"]})
+    context, scope = _pattern_context(tmp_path, [_result(3)], artifacts)
+    with pytest.raises(ValueError,
+                       match="^/u: the artifact gone.c of the analysis /a "
+                       "has no digest$"):
+        context.locate(scope, target, user)
 
 
 def test_inspection_group(caplog, tmpdir):

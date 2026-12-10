@@ -29,7 +29,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import os
-from typing import Any, Iterable, Iterator
+from typing import Any, Iterable, Iterator, NamedTuple
 import urllib.parse
 
 #: The identity of a finding: the tool, the rule, the path of the artifact,
@@ -52,13 +52,16 @@ class Artifact:
 
     The path is the identity of the artifact.  The display is the name of the
     artifact in a report.  The item is the UID of an item artifact.  The
-    document is the UID and the path of a document artifact.
+    document is the UID and the path of a document artifact.  The digest is
+    the SHA-256 digest of the content of the artifact in hexadecimal digits
+    which the log gives, otherwise None.
     """
 
     path: str
     display: str
     item: str | None
     document: str | None
+    digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -167,32 +170,63 @@ def _artifact(artifacts: list[dict[str, Any]], index: int, base_ids: _BaseIds,
               bases: list[str]) -> Artifact:
     artifact = artifacts[index]
     properties = artifact.get("properties", {})
+    digest = artifact.get("hashes", {}).get("sha-256")
     if "uid" in properties:
         uid = properties["uid"]
         if properties["kind"] == "document":
             document = f"{uid}: {properties['path']}"
-            return Artifact(document, document, None, document)
-        return Artifact(uid, uid, uid, None)
+            return Artifact(document, document, None, document, digest)
+        return Artifact(uid, uid, uid, None, digest)
     if "parentIndex" in artifact:
         parent = _artifact(artifacts, artifact["parentIndex"], base_ids, bases)
         name = urllib.parse.unquote(artifact["location"]["uri"])
         return Artifact(f"{parent.path}/{name}", f"{parent.display}({name})",
-                        None, None)
+                        None, None, digest)
     path = _file_path(artifact["location"], base_ids, bases)
-    return Artifact(path, path, None, None)
+    return Artifact(path, path, None, None, digest)
 
 
-def _location_artifact(result: dict[str, Any], artifacts: list[dict[str, Any]],
-                       base_ids: _BaseIds,
+_Indices = dict[tuple[str, str | None], int]
+
+
+def _indices(artifacts: list[dict[str, Any]]) -> _Indices:
+    """
+    Return the index of the first top level artifact of each URI and URI base
+    identifier.
+    """
+    indices: _Indices = {}
+    for index, artifact in enumerate(artifacts):
+        location = artifact.get("location", {})
+        if "parentIndex" not in artifact and "uri" in location:
+            indices.setdefault((location["uri"], location.get("uriBaseId")),
+                               index)
+    return indices
+
+
+class _Run(NamedTuple):
+    artifacts: list[dict[str, Any]]
+    indices: _Indices
+    base_ids: _BaseIds
+
+
+def _run(run: dict[str, Any]) -> _Run:
+    artifacts = run.get("artifacts", [])
+    return _Run(artifacts, _indices(artifacts),
+                run.get("originalUriBaseIds", {}))
+
+
+def _location_artifact(result: dict[str, Any], run: _Run,
                        bases: list[str]) -> tuple[Artifact, dict[str, Any]]:
     locations = result.get("locations") or [{}]
     physical = locations[0].get("physicalLocation", {})
     location = physical.get("artifactLocation", {})
-    if "index" in location:
-        return _artifact(artifacts, location["index"], base_ids,
-                         bases), physical
+    index = location.get("index")
+    if index is None and "uri" in location:
+        index = run.indices.get((location["uri"], location.get("uriBaseId")))
+    if index is not None:
+        return _artifact(run.artifacts, index, run.base_ids, bases), physical
     path = "-" if "uri" not in location else _file_path(
-        location, base_ids, bases)
+        location, run.base_ids, bases)
     return Artifact(path, path, None, None), physical
 
 
@@ -238,11 +272,9 @@ def _position(artifact: Artifact, location: str, line: int | None,
     return Position(location, line, text, lines[:line - 1].count(text))
 
 
-def _finding(tool: str, result: dict[str, Any], run: dict[str, Any],
-             bases: list[str], sources: _Lines) -> Finding:
-    artifact, physical = _location_artifact(result, run.get("artifacts", []),
-                                            run.get("originalUriBaseIds", {}),
-                                            bases)
+def _finding(tool: str, result: dict[str, Any], run: _Run, bases: list[str],
+             sources: _Lines) -> Finding:
+    artifact, physical = _location_artifact(result, run, bases)
     logical_locations = (result.get("locations")
                          or [{}])[0].get("logicalLocations") or [{}]
     qualified = logical_locations[0].get("fullyQualifiedName")
@@ -268,7 +300,9 @@ def load(paths: Iterable[str], bases: list[str]) -> Iterator[Finding]:
 
     The path of an artifact with a uid property is the UID of the item, or the
     UID and the path of a document.  The path of a nested artifact is the path
-    of its parent followed by its own URI.  A file URI is relative to the
+    of its parent followed by its own URI.  A location without an artifact
+    index refers to the first top level artifact of the run with the same URI
+    and URI base identifier, if there is one.  A file URI is relative to the
     first base directory which contains it.  The text of the line of a finding
     comes from the file in the first base directory which contains it.
 
@@ -287,8 +321,9 @@ def load(paths: Iterable[str], bases: list[str]) -> Iterator[Finding]:
             sarif = json.load(src)
         for run in sarif["runs"]:
             tool = run["tool"]["driver"]["name"]
+            context = _run(run)
             for result in run.get("results", []):
-                finding = _finding(tool, result, run, bases, sources)
+                finding = _finding(tool, result, context, bases, sources)
                 check_identifier(keys, finding)
                 yield finding
 
