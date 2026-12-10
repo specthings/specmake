@@ -101,6 +101,23 @@ def _kwargs_get(kwargs: dict[str, str], key: str, link: Link,
     return kwargs.get(key, link.data.get(key, default))
 
 
+def _section_link(mapper: BuildItemMapper, kwargs: dict[str, str], link: Link,
+                  text: str, label: str) -> str:
+    path = mapper.substitute(link.item["directory"], link.item)
+    path = f"{path}{_kwargs_get(kwargs, 'path', link, '')}"
+    return mapper.format_link(text, f"{path}#{label.lower()}")
+
+
+def _short_member(mapper: BuildItemMapper, kwargs: dict[str, str], link: Link,
+                  cite: str) -> str:
+    label = _kwargs_get(kwargs, "label", link, None)
+    name = _kwargs_get(kwargs, "name", link, "")
+    if label is None or not name or not link.item.type.startswith(
+            "pkg/directory-state/sphinx"):
+        return cite
+    return f"{_section_link(mapper, kwargs, link, name, label)} {cite}"
+
+
 def _normal_title(item: Item) -> str:
     return item["document-title"].replace(_BREAK, " ")
 
@@ -353,7 +370,12 @@ class _CitationProvider(BibTeXCitationProvider):
         args, kwargs = ctx.unpack_args_dict(ctx.mapper.substitute)
         group = "".join(args)
         flat = int(kwargs.get("flat", 1))
-        use_common_title = True
+        form = kwargs.get("form", "long")
+        if form not in ("long", "short"):
+            raise ValueError(f"{ctx.item.uid}: the citation group form "
+                             f"'{form}' is not 'long' or 'short'")
+        short = form == "short"
+        use_common_title = not short
         citations: list[str] = []
         titles: list[str] = []
         mapper = ctx.mapper
@@ -363,7 +385,10 @@ class _CitationProvider(BibTeXCitationProvider):
             _, fields = self.get_fields(link.item)
             title = ctx.substitute(fields["title"])
             cite = ctx.substitute(f"${{{link.uid}:/cite}}")
-            if link.item.type.startswith("pkg/directory-state/sphinx"):
+            if short:
+                cite = _short_member(mapper, kwargs, link, cite)
+                title = cite
+            elif link.item.type.startswith("pkg/directory-state/sphinx"):
                 label = _kwargs_get(kwargs, "label", link, None)
                 if label is None:
                     if not flat:
@@ -371,11 +396,9 @@ class _CitationProvider(BibTeXCitationProvider):
                 else:
                     use_common_title = False
                     name = _kwargs_get(kwargs, "name", link, "")
-                    path = mapper.substitute(link.item['directory'], link.item)
-                    path = f"{path}{_kwargs_get(kwargs, 'path', link, '')}"
-                    title = mapper.format_link(
-                        f"{title}{', ' if name else ''}{name}",
-                        f"{path}#{label.lower()}")
+                    title = _section_link(
+                        mapper, kwargs, link,
+                        f"{title}{', ' if name else ''}{name}", label)
                     title = f"{title} {cite}"
                     cite = title
             else:

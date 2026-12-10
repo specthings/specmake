@@ -1621,6 +1621,36 @@ Epilogue"""
 - `The Title 2, Name <pkg/doc-2/path#label>`__ :cite:`PkgDeploymentDoc2`
 
 - **The Title - More** :cite:`RefMisc`"""
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:does-not-exist,form=short}") == ""
+    assert doc.substitute("${/pkg/component:/cite-group:the-misc,form=short}"
+                          ) == ":cite:`RefMisc` and :cite:`RefMisc2`"
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:the-doc-2-only,form=short}"
+    ) == ":cite:`PkgDeploymentDoc2`"
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:the-doc-2-only,label=Label,form=short}"
+    ) == ":cite:`PkgDeploymentDoc2`"
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:the-doc-extra,form=short}"
+    ) == "`LinkName <pkg/doc/LinkPath#linklabel>`__ :cite:`PkgDeploymentDoc`"
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:the-group,name=Name,label=Label,path=/path,form=short}"
+    ) == ("`Name <pkg/doc/path#label>`__ :cite:`PkgDeploymentDoc`, "
+          "`Name <pkg/doc-2/path#label>`__ :cite:`PkgDeploymentDoc2`, "
+          "and :cite:`RefMisc`")
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:the-group,flat=0,form=short}"
+    ) == """- :cite:`PkgDeploymentDoc`
+
+- :cite:`PkgDeploymentDoc2`
+
+- :cite:`RefMisc`"""
+    assert doc.substitute(
+        "${/pkg/component:/cite-group:the-group,form=long}") == doc.substitute(
+            "${/pkg/component:/cite-group:the-group}")
+    with pytest.raises(ValueError, match="form 'brief' is not"):
+        doc.substitute("${/pkg/component:/cite-group:the-group,form=brief}")
 
 
 def test_contributors_myst(caplog, tmp_path):
