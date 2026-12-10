@@ -349,14 +349,33 @@ def _check_scope(item: Item, scope: dict, target: Item,
     return Result(item.uid, State.VALID, name, detail)
 
 
-def is_superseded(item: Item) -> bool:
+def _newer_rounds(item: Item) -> list[Item]:
     """
-    Return true if a newer inspection supersedes the item.
+    Return the rounds which supersede the inspection directly.
 
-    The newer round declares the link, so the superseded round sees it as an
-    incoming link.
+    A newer round declares an inspection supersedes link.  A superseded round
+    declares an inspection superseded by link, so that it may reside in
+    another specification than the newer round.
     """
-    return any(item.links_to_children("inspection-supersedes"))
+    newer = [
+        link.item for link in item.links_to_children("inspection-supersedes")
+    ]
+    newer.extend(item.parents("inspection-superseded-by"))
+    return list(dict.fromkeys(newer))
+
+
+def _older_rounds(item: Item) -> list[Item]:
+    """Return the rounds which the inspection supersedes directly."""
+    older = list(item.parents("inspection-supersedes"))
+    older.extend(
+        link.item
+        for link in item.links_to_children("inspection-superseded-by"))
+    return list(dict.fromkeys(older))
+
+
+def is_superseded(item: Item) -> bool:
+    """Return true if a newer inspection supersedes the item."""
+    return bool(_newer_rounds(item))
 
 
 def current_rounds(item: Item) -> list[Item]:
@@ -368,9 +387,7 @@ def current_rounds(item: Item) -> list[Item]:
     round are split into several.
     """
     rounds: list[Item] = []
-    newer = [
-        link.item for link in item.links_to_children("inspection-supersedes")
-    ]
+    newer = _newer_rounds(item)
     if not newer:
         return [item]
     for newer_round in sorted(newer, key=lambda round_item: round_item.uid):
@@ -796,10 +813,7 @@ def _optional(value: str | None) -> str:
 def _history(item: Item) -> list[str]:
     rounds: list[str] = []
     while True:
-        superseded = [
-            link.item
-            for link in item.links_to_parents("inspection-supersedes")
-        ]
+        superseded = _older_rounds(item)
         if not superseded:
             return rounds
         item = superseded[0]
